@@ -23,6 +23,18 @@ Pour les invitations de démo, lancez le service invité dans un deuxième termi
 
 Les deux processus utilisent la même base locale. Pour des invitations distantes, publiez uniquement le service invité derrière un domaine HTTPS et donnez aux deux processus la même origine dans la variable MARKETING_GUEST_BASE_URL. Ils doivent continuer à partager la même base. Les invitations par défaut restent locales.
 
+## Supervision et HTTPS
+
+Le superviseur peut lancer et relancer le CRM, le serveur invité et les agents. Les services locaux écoutent sur des ports de boucle locale. Les journaux sont dans le dossier data, ignoré par Git.
+
+~~~powershell
+.\.venv\Scripts\python.exe scripts\run_services.py --quick-tunnel --restart
+~~~
+
+Le mode temporaire utilise le binaire Cloudflare officiel dans data/bin/cloudflared.exe et publie seulement le port invité. Si le nom du tunnel ne répond pas, le service invité essaie le mode HTTPS local, avec data/tls/guest.crt et data/tls/guest.key. Le certificat local est autosigné. La tâche Windows GravityMarketing relance le superviseur à l’ouverture de session. Pour conserver une adresse publique et fonctionner lorsque le PC est éteint, installez les services sur un hôte permanent avec un domaine HTTPS stable. [Configuration d’un tunnel Cloudflare stable](https://developers.cloudflare.com/tunnel/get-started/)
+
+Les agents locaux recensent les actions dues et les démos proches de l’expiration. Ils préparent les brouillons de relance liés aux tâches dues et aux premiers contacts autorisés. Les brouillons restent dans la file de validation. La page Connexions affiche l’heure du dernier passage.
+
 ## Vérifier une capacité
 
 1. Ouvrez la fiche Appeldoffres ou ajoutez un produit.
@@ -82,6 +94,16 @@ Copiez l’invitation à sa création. Le serveur invité valide sa date d’exp
 ## Carnet d’adresses et canaux
 
 Le carnet regroupe les courriels, numéros et contacts WhatsApp par organisation, avec leur provenance. Enregistrer une coordonnée ne crée aucune permission. Le statut de chaque adresse et les produits autorisés s’affichent avec les préférences gérées depuis les brouillons. Les identités expéditrices sont configurables sans stocker de mot de passe ou de jeton fournisseur.
+
+### Gmail
+
+- Activez Gmail API dans un projet Google Cloud. Placez le client OAuth téléchargé dans data/google-client.json. Le mode Web requiert l’URI de retour http://127.0.0.1:8765/integrations/gmail/callback. Le chemin peut être configuré avec MARKETING_GOOGLE_CLIENT_FILE. [Authentification Gmail](https://developers.google.com/workspace/gmail/api/auth/web-server)
+- Dans Connexions des canaux, autorisez l’adresse expéditrice déjà déclarée. Le CRM sécurise le jeton de renouvellement via DPAPI, associée à l’utilisateur Windows. [OAuth Google pour applications installées](https://developers.google.com/identity/protocols/oauth2/native-app)
+- Une fois connecté, le brouillon approuvé permet de confirmer explicitement l’envoi Gmail à l’adresse affichée. Le CRM recontrôle la version, l’autorisation et l’opposition juste avant l’appel. Une réponse ambiguë bloque la répétition automatique et renvoie vers la vérification dans la messagerie. [API d’envoi Gmail](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send)
+
+### WhatsApp Business
+
+Déclarez le numéro professionnel dans le carnet, puis renseignez les identifiants de compte et de numéro dans Connexions. La vérification auprès de Meta requiert le jeton autorisé dans MARKETING_WHATSAPP_TOKEN et confirme que le numéro déclaré appartient au compte indiqué. La préparation ne soumet aucun message. L’envoi WhatsApp via le CRM reste à intégrer, avec autorisation propre au canal, modèle approuvé et confirmation humaine de l’envoi. [WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
 
 ## Vérification
 

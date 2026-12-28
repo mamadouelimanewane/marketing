@@ -214,6 +214,22 @@ def add_version(db, draft_id, number, contact_id, observation_id, capacity, subj
           capacity["claim"] if capacity else "", subject, body))
 
 
+def gmail_pending(db, draft_id):
+    return db.execute("SELECT 1 FROM gmail_attempts WHERE draft_id = ? AND state IN ('pending','uncertain')",
+                      (draft_id,)).fetchone()
+
+
+def record_send(db, context, version, review, channel):
+    db.execute("INSERT OR IGNORE INTO outreach_exports(review_id) VALUES (?)", (review["id"],))
+    db.execute("INSERT INTO outreach_sends(draft_id, review_id) VALUES (?, ?)",
+               (version["draft_id"], review["id"]))
+    activity(db, context["id"], f"Courriel {channel} consigné", KINDS[version["kind"]])
+    if version["kind"] == "intro" and context["stage"] in {"review", "qualified"}:
+        db.execute("UPDATE opportunities SET stage = 'contacted', stage_revision = stage_revision + 1 WHERE id = ?",
+                   (context["id"],))
+        activity(db, context["id"], "Étape modifiée", "Premier courriel consigné · Contacté")
+
+
 class OutreachStorage:
     def __init__(self, store):
         self.store = store
@@ -372,6 +388,8 @@ class OutreachStorage:
                 return None
             if action == "sent" and version["sent_at"]:
                 return None
+            if action in {"export", "sent"} and gmail_pending(db, draft_id):
+                raise OutreachProblem("Un envoi Gmail est en attente de confirmation. Vérifiez la messagerie avant tout renvoi.")
             issue = pending_issue(db, context, version, contact)
             if issue:
                 raise OutreachProblem(issue)
@@ -392,11 +410,5 @@ class OutreachStorage:
                 return contact["email"], version["subject"], version["body"]
             if not review["exported_at"]:
                 raise OutreachProblem("Exportez le message approuvé avant de consigner son envoi manuel.")
-            db.execute("INSERT INTO outreach_sends(draft_id, review_id) VALUES (?, ?)", (draft_id, review["id"]))
-            activity(db, opportunity_id, "Courriel manuel consigné", KINDS[version["kind"]])
-            if version["kind"] == "intro" and context["stage"] in {"review", "qualified"}:
-                db.execute("""
-                    UPDATE opportunities SET stage = 'contacted', stage_revision = stage_revision + 1 WHERE id = ?
-                """, (opportunity_id,))
-                activity(db, opportunity_id, "Étape modifiée", "Premier courriel consigné · Contacté")
+            record_send(db, context, version, review, "manuel")
             return None

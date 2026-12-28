@@ -15,11 +15,27 @@
       </dl>
       <pre class="draft-body">{{ version.body }}</pre>
       {% if version.sent_at %}
-        <p class="approved">Envoi manuel consigné le {{ version.sent_at }} UTC.</p>
+        {% if gmail_attempt and gmail_attempt.state == 'sent' %}
+          <p class="approved">Envoi Gmail consigné le {{ version.sent_at }} UTC.</p>
+          <p class="help">Identifiant Gmail {{ gmail_attempt.message_id }}</p>
+        {% else %}<p class="approved">Envoi manuel consigné le {{ version.sent_at }} UTC.</p>{% endif %}
       {% elif issue %}
         <p class="muted">{{ issue }}</p>
       {% elif approved %}
         <p class="approved">Version approuvée le {{ review.reviewed_at }} UTC.</p>
+        {% if gmail_attempt and gmail_attempt.state in ['pending', 'uncertain'] %}
+          <p class="alert">Envoi Gmail à vérifier dans la messagerie avant tout renvoi.</p>
+        {% elif gmail_sender %}
+          <form method="post" action="/integrations/gmail/send">
+            <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+            <input type="hidden" name="draft_id" value="{{ version.draft_id }}"><input type="hidden" name="opportunity_id" value="{{ context.id }}">
+            <input type="hidden" name="sender" value="{{ gmail_sender }}">
+            <label class="checkbox"><input type="checkbox" name="attest" value="true" required>
+              Je confirme l’envoi de cette version à {{ contact.email }} depuis {{ gmail_sender }}.</label>
+            <button>Envoyer ce courriel via Gmail</button>
+          </form>
+        {% else %}<p class="help"><a href="/integrations">Connecter Gmail pour l’envoi direct</a></p>{% endif %}
+        {% if not gmail_attempt or gmail_attempt.state not in ['pending', 'uncertain'] %}
         <div class="inline-links">
           <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
             <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
@@ -36,6 +52,7 @@
           <label class="checkbox"><input type="checkbox" name="attest" value="true" required> J’ai envoyé cette version à l’adresse affichée.</label>
           <button class="secondary" name="action" value="sent">Consigner l’envoi manuel</button>
         </form>
+        {% endif %}
       {% else %}
         <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
           <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">

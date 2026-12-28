@@ -35,7 +35,7 @@ def create_guest(database: Path | None = None):
     _, host, secure, _ = guest_origin()
     template = Jinja2Templates(directory=str(HERE / "templates"))
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[host])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list({host, "127.0.0.1", "localhost"}))
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     def show(request, name, context=None, status=200):

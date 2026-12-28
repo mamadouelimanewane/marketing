@@ -5,6 +5,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from .crm_storage import CLOSED
+from .gmail_transport import connected_sender
 from .outreach_copy import KINDS, PERMISSION_TYPES, normalize_email
 from .outreach_storage import OutreachProblem, OutreachStorage
 from .source_catalogue import SIGNALS
@@ -55,12 +56,18 @@ def routes(store, render, require_csrf):
             raise HTTPException(404, "Brouillon introuvable.")
         context, contacts, observations, capacities, _ = workspace
         version, review, contact, observation, history, issue, approved = detail
+        with store.connect() as db:
+            gmail_sender = connected_sender(db)
+            gmail_attempt = db.execute("""
+                SELECT state, message_id FROM gmail_attempts WHERE draft_id = ? ORDER BY id DESC LIMIT 1
+            """, (draft_id,)).fetchone()
         return render(request, "outreach_draft.html", {
             "context": context, "contacts": contacts, "observations": observations, "capacities": capacities,
             "version": version, "review": review, "contact": contact, "observation": observation, "history": history,
             "issue": issue, "approved": approved and issue is None, "entered": entered or version,
             "signals": SIGNALS, "kind": KINDS[version["kind"]], "permission_types": PERMISSION_TYPES,
-            "closed": context["stage"] in CLOSED, "error": error,
+            "closed": context["stage"] in CLOSED, "error": error, "gmail_sender": gmail_sender,
+            "gmail_attempt": gmail_attempt,
         }, status)
 
     @router.get("/campaigns")

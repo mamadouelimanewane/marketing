@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Canaux · Direction commerciale IA{% endblock %}
+{% block content %}
+<a class="back" href="/contacts#canaux">← Identités expéditrices</a>
+<h1>Connexions des canaux</h1>
+{% if note %}<p class="approved" role="status">{{ note }}</p>{% endif %}
+<div class="cards">
+  <section class="panel">
+    <h2>Gmail</h2>
+    {% if sender %}<p class="approved">Autorisé pour {{ sender }}.</p>
+    {% elif settings and settings.sender_email %}<p class="muted">Expéditeur déclaré {{ settings.sender_email }}.</p>
+    {% else %}<p class="muted">Renseignez l’adresse dans les identités d’envoi.</p>{% endif %}
+    {% if not client %}
+      <p>Ajoutez le client OAuth de cette application dans <code>data/google-client.json</code>. Activez Gmail API dans son projet Google Cloud.</p>
+    {% else %}
+    <form method="post" action="/integrations/gmail/connect">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button>{{ "Réautoriser Gmail" if sender else "Autoriser Gmail" }}</button>
+    </form>
+    {% endif %}
+    <p class="help">Google autorise l’identité et l’envoi. Chaque courriel exige une version approuvée et une confirmation au moment de l’envoi.</p>
+  </section>
+  <section class="panel">
+    <h2>WhatsApp Business</h2>
+    <p>{{ settings.whatsapp_phone if settings and settings.whatsapp_phone else "Numéro à déclarer dans le carnet" }}</p>
+    {% if whatsapp and settings and whatsapp.verified_number == settings.whatsapp_phone and whatsapp.verified_at %}
+    <p class="approved">Compte et numéro vérifiés le {{ whatsapp.verified_at }} UTC.</p>
+    {% else %}<p class="muted">Association au compte Meta à vérifier.</p>{% endif %}
+    <form method="post" action="/integrations/whatsapp">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="business">Identifiant du compte WhatsApp Business</label>
+      <input id="business" name="business_id" inputmode="numeric" value="{{ whatsapp.business_id if whatsapp else '' }}" required>
+      <label for="phone-id">Identifiant du numéro chez Meta</label>
+      <input id="phone-id" name="phone_id" inputmode="numeric" value="{{ whatsapp.phone_id if whatsapp else '' }}" required>
+      <label for="graph-version">Version Graph</label><input id="graph-version" name="graph_version" value="{{ whatsapp.graph_version if whatsapp else 'v27.0' }}" required>
+      {% if not whatsapp_token %}<p class="help">La vérification utilise le jeton Meta fourni à l’application par son environnement.</p>{% endif %}
+      <div class="inline-links">
+        <button class="secondary" name="action" value="save">Enregistrer les paramètres</button>
+        <button name="action" value="verify">Vérifier le compte et le numéro</button>
+      </div>
+    </form>
+    <p class="help">La vérification lit l’association du numéro. Les envois WhatsApp passent par des modèles approuvés et une autorisation propre à ce canal.</p>
+  </section>
+</div>
+<section class="panel results">
+  <h2>Disponibilité des services</h2>
+  <p>Service invité <a href="{{ guest_url }}/open" target="_blank" rel="noopener noreferrer">{{ guest_url }}</a></p>
+  {% if worker %}
+  <p>Dernier passage des agents le {{ format_time(worker.checked_at) }} · {{ worker.due_count }} action(s) due(s) ·
+    {{ worker.expiring_count }} démo(s) à moins de 24 h de l’expiration · {{ worker.prepared_count }} relance(s) préparée(s).</p>
+  {% else %}<p class="muted">En attente du premier passage des agents.</p>{% endif %}
+</section>
+{% endblock %}
