@@ -82,7 +82,7 @@ def routes(store, render, require_csrf):
             "whatsapp": whatsapp, "whatsapp_token": bool(os.environ.get("MARKETING_WHATSAPP_TOKEN")),
             "worker": worker, "format_time": format_time, "guest_url": guest_origin()[0],
             "error": error, "note": note,
-        }, status)
+        }, status, form_action="'self' https://accounts.google.com")
 
     @router.get("/integrations")
     def settings(request: Request):

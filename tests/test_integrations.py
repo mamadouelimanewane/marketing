@@ -88,6 +88,10 @@ class IntegrationTests(unittest.TestCase):
             '{"installed":{"client_id":"desktop-test.apps.googleusercontent.com","client_secret":"test"}}',
             encoding="utf-8",
         )
+        integrations_policy = self.client.get("/integrations").headers["content-security-policy"]
+        self.assertIn("form-action 'self' https://accounts.google.com;", integrations_policy)
+        home_policy = self.client.get("/").headers["content-security-policy"]
+        self.assertIn("form-action 'self';", home_policy)
         config = self.client.post("/integrations/gmail/connect", data={"token": self.token}, follow_redirects=False)
         query = parse_qs(urlsplit(config.headers["location"]).query)
         self.assertIn(gmail.SEND_SCOPE, query["scope"][0])

@@ -42,11 +42,13 @@ def create_app(database: Path | None = None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-    def render(request, template, context, status=200):
+    def render(request, template, context, status=200, *, form_action="'self'"):
         return templates.TemplateResponse(
             request=request, name=template, context={"csrf": csrf, **context}, status_code=status,
             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-                     "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+                     "Content-Security-Policy": (
+                         f"default-src 'self'; base-uri 'none'; form-action {form_action}; frame-ancestors 'none'"
+                     ),
                      "X-Content-Type-Options": "nosniff"},
         )
 
