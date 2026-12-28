@@ -44,6 +44,16 @@ Les agents locaux recensent les actions dues et les démos proches de l’expira
 
 Le scanner effectue une lecture statique, limite la sélection à 20 fichiers de 128 Kio chacun et exclut les chemins sensibles, les liens, les jonctions et les fichiers où il détecte un signal de secret. La détection est heuristique. Sélectionnez des documents dont les extraits peuvent être conservés localement. Une route déclarée indique une présence dans le code et requiert une vérification fonctionnelle avant toute promesse commerciale.
 
+## Déploiement privé sur Vercel
+
+L’entrée FastAPI est `app.py`. Activez Vercel Authentication sur **All Deployments** avant d’utiliser une base contenant des données réelles. Le CRM utilise `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` et `MARKETING_CSRF_SECRET` depuis les variables de production. La base doit être initialisée avant le déploiement.
+
+Pour une base Turso vide, le script `python -m scripts.migrate_turso data/marketing.db` copie et contrôle un instantané SQLite avec les variables Turso fournies par l’environnement. La copie refuse une destination déjà initialisée. Les autorisations Gmail et les demandes OAuth en cours sont propres à chaque environnement. Le jeton Gmail Windows est protégé par DPAPI.
+
+L’envoi par Gmail sur Vercel nécessite un client OAuth Web avec le retour HTTPS de l’URL de production. Fournissez son JSON dans `MARKETING_GOOGLE_CLIENT_JSON` et une clé Fernet dans `MARKETING_GMAIL_KEY`. Connectez ensuite Gmail depuis **Connexions des canaux**. L’approbation du brouillon exact et la confirmation avant chaque envoi s’appliquent dans les deux environnements.
+
+Les analyses de dépôts du PC s’exécutent sous Windows. Un service invité séparé avec la même base et une origine HTTPS dans `MARKETING_GUEST_BASE_URL` permet de publier les démos sans exposer l’administration privée.
+
 ## Profils, sources et prospects
 
 - **Profils clients** propose six segments pour Appeldoffres au Sénégal, avec rôles, signaux et questions à vérifier en entretien.

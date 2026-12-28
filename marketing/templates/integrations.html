@@ -10,7 +10,9 @@
     {% if sender %}<p class="approved">Autorisé pour {{ sender }}.</p>
     {% elif settings and settings.sender_email %}<p class="muted">Expéditeur déclaré {{ settings.sender_email }}.</p>
     {% else %}<p class="muted">Renseignez l’adresse dans les identités d’envoi.</p>{% endif %}
-    {% if not client %}
+    {% if not client and remote_workspace %}
+      <p>Le client OAuth pour l’adresse de production doit être configuré avant de connecter Gmail à cet espace.</p>
+    {% elif not client %}
       <p>Ajoutez le client OAuth de cette application dans <code>data/google-client.json</code>. Activez Gmail API dans son projet Google Cloud.</p>
     {% else %}
     <form method="post" action="/integrations/gmail/connect">
@@ -44,7 +46,8 @@
 </div>
 <section class="panel results">
   <h2>Disponibilité des services</h2>
-  <p>Service invité <a href="{{ guest_url }}/open" target="_blank" rel="noopener noreferrer">{{ guest_url }}</a></p>
+  {% if guest_url %}<p>Service invité <a href="{{ guest_url }}/open" target="_blank" rel="noopener noreferrer">{{ guest_url }}</a></p>
+  {% else %}<p class="muted">Service invité à configurer pour cet espace.</p>{% endif %}
   {% if worker %}
   <p>Dernier passage des agents le {{ format_time(worker.checked_at) }} · {{ worker.due_count }} action(s) due(s) ·
     {{ worker.expiring_count }} démo(s) à moins de 24 h de l’expiration · {{ worker.prepared_count }} relance(s) préparée(s).</p>

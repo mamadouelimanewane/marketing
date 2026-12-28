@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .secure_local import transform
@@ -36,6 +36,16 @@ CREATE TABLE IF NOT EXISTS gmail_attempts (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS gmail_attempts_active ON gmail_attempts(draft_id)
     WHERE state IN ('pending','sent','uncertain');
+"""
+
+OAUTH_SCHEMA = """
+CREATE TABLE IF NOT EXISTS gmail_oauth_pending (
+    state TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL,
+    verifier TEXT NOT NULL,
+    sender_email TEXT NOT NULL,
+    client_id TEXT NOT NULL
+);
 """
 
 SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
@@ -79,15 +89,31 @@ def provider_json(url, token=None, data=None, form=False):
         raise ProviderProblem("Impossible de confirmer la réponse du fournisseur.", uncertain=True) from None
 
 
+def callback_uri(store):
+    if store.path is not None:
+        return CALLBACK
+    host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "")
+    target = urlsplit(f"https://{host}")
+    if not host or target.netloc != host or target.hostname != host:
+        raise ProviderProblem("L’URL de production du CRM est indisponible.")
+    return f"https://{host}/integrations/gmail/callback"
+
+
 def client_config(store):
-    path = Path(os.environ.get("MARKETING_GOOGLE_CLIENT_FILE", store.path.parent / "google-client.json"))
     try:
-        with path.open("r", encoding="utf-8-sig") as file:
-            settings = json.load(file)
-        client = settings.get("installed") or settings.get("web")
+        if store.path is None:
+            if not os.environ.get("MARKETING_GMAIL_KEY"):
+                return None
+            settings = json.loads(os.environ.get("MARKETING_GOOGLE_CLIENT_JSON", "{}"))
+            client = settings.get("web")
+        else:
+            path = Path(os.environ.get("MARKETING_GOOGLE_CLIENT_FILE", store.path.parent / "google-client.json"))
+            with path.open("r", encoding="utf-8-sig") as file:
+                settings = json.load(file)
+            client = settings.get("installed") or settings.get("web")
         if not isinstance(client, dict) or not isinstance(client.get("client_id"), str):
             return None
-        if settings.get("web") and not settings.get("installed") and CALLBACK not in client.get("redirect_uris", []):
+        if client is settings.get("web") and callback_uri(store) not in client.get("redirect_uris", []):
             return None
         if not client["client_id"].endswith(".apps.googleusercontent.com"):
             return None
@@ -106,8 +132,20 @@ def connected_sender(db):
     return row["email"] if row and settings and settings["sender_email"] == row["email"] else None
 
 
+def protect_credential(store, value, *, encrypt):
+    if store.path is not None:
+        return transform(value, encrypt=encrypt)
+    from cryptography.fernet import Fernet, InvalidToken
+
+    try:
+        box = Fernet(os.environ.get("MARKETING_GMAIL_KEY", "").encode("ascii"))
+        return box.encrypt(value) if encrypt else box.decrypt(value)
+    except (InvalidToken, ValueError) as error:
+        raise OSError("Protection du jeton Gmail indisponible sur le serveur.") from error
+
+
 def save_credential(store, address, refresh):
-    encrypted = transform(refresh.encode("utf-8"), encrypt=True)
+    encrypted = protect_credential(store, refresh.encode("utf-8"), encrypt=True)
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         settings = sender_settings(db)
@@ -127,9 +165,9 @@ def access_token(store, expected):
             raise ProviderProblem("Connectez l’adresse expéditrice à Gmail.")
         row = db.execute("SELECT refresh_secret FROM gmail_connection WHERE id = 1").fetchone()
     try:
-        refresh = transform(row["refresh_secret"], encrypt=False).decode("utf-8")
+        refresh = protect_credential(store, row["refresh_secret"], encrypt=False).decode("utf-8")
     except (OSError, ValueError):
-        raise ProviderProblem("Reconnectez Gmail depuis le compte Windows actuel.") from None
+        raise ProviderProblem("Reconnectez Gmail depuis les connexions du CRM.") from None
     result = provider_json(TOKEN_URL, data={**client, "refresh_token": refresh, "grant_type": "refresh_token"}, form=True)
     if not result.get("access_token"):
         raise ProviderProblem("Google n’a pas fourni de jeton Gmail utilisable.")

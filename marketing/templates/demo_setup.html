@@ -7,7 +7,9 @@
 <div class="layout detail">
   <section class="panel">
     <h2>Préparer un espace de démonstration</h2>
-    {% if not closed %}
+    {% if not guest_available %}
+    <p class="muted">Le service invité doit être configuré pour créer un lien de démo depuis cet espace.</p>
+    {% elif not closed %}
     <form method="post" action="/crm/{{ context.id }}/demos">
       <input type="hidden" name="token" value="{{ csrf }}">
       <label for="scenario">Données fictives</label><select id="scenario" name="scenario">

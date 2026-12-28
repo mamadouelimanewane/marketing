@@ -28,23 +28,26 @@ FIELDS = {"name": 100, "stage": 30, "value": 1200, "audience": 500,
           "markets": 250, "pricing": 250, "demo_url": 500}
 
 
-def create_app(database: Path | None = None) -> FastAPI:
-    store = Storage(database or Path(os.environ.get("MARKETING_DB", HERE.parent / "data" / "marketing.db")))
-    csrf = secrets.token_urlsafe(32)
+def create_app(database: Path | None = None, *, store=None, allowed_hosts=("localhost", "127.0.0.1"),
+               csrf_secret=None) -> FastAPI:
+    store = store or Storage(database or Path(os.environ.get("MARKETING_DB", HERE.parent / "data" / "marketing.db")))
+    remote = store.path is None
+    csrf = csrf_secret or secrets.token_urlsafe(32)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
 
     @asynccontextmanager
     async def lifespan(_app):
-        store.initialize()
+        if not remote:
+            store.initialize()
         yield
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     def render(request, template, context, status=200, *, form_action="'self'"):
         return templates.TemplateResponse(
-            request=request, name=template, context={"csrf": csrf, **context}, status_code=status,
+            request=request, name=template, context={"csrf": csrf, "remote_workspace": remote, **context}, status_code=status,
             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
                      "Content-Security-Policy": (
                          f"default-src 'self'; base-uri 'none'; form-action {form_action}; frame-ancestors 'none'"
@@ -135,6 +138,8 @@ def create_app(database: Path | None = None) -> FastAPI:
     def scan_product(request: Request, product_id: int, root: str = Form(),
                      files: str = Form(), token: str = Form()):
         require_csrf(token)
+        if remote:
+            raise HTTPException(409, "Les dépôts du PC s’analysent dans la version Windows.")
         if store.dossier(product_id)[0] is None:
             raise HTTPException(404)
         try:

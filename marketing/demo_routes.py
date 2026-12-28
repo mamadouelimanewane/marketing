@@ -47,9 +47,12 @@ def routes(store, render, require_csrf):
     router = APIRouter()
     demos = DemoStorage(store)
 
+    def guest_available():
+        return store.path is not None or bool(os.environ.get("MARKETING_GUEST_BASE_URL"))
+
     def view(request, template, values, status=200):
         return render(request, template, {"format_time": format_time, "now": now_epoch(),
-                                          "scenarios": SCENARIOS, **values}, status)
+                                          "scenarios": SCENARIOS, "guest_available": guest_available(), **values}, status)
 
     def show(request, demo_id, invite=None, error=None):
         demo = demos.get(demo_id)
@@ -91,6 +94,8 @@ def routes(store, render, require_csrf):
                days: int = Form(), title: str = Form(default=""), objective: str = Form(default=""),
                step_one: str = Form(default=""), step_two: str = Form(default=""), step_three: str = Form(default="")):
         require_csrf(token)
+        if not guest_available():
+            return opportunity_page(request, opportunity_id, "Configurez d’abord le service invité de cet espace.")
         try:
             if scenario not in SCENARIOS:
                 raise DemoProblem("Sélectionnez un scénario.")
@@ -116,6 +121,8 @@ def routes(store, render, require_csrf):
                 demos.revoke(demo_id)
                 return RedirectResponse(f"/demos/{demo_id}", status_code=303)
             if action == "rotate":
+                if not guest_available():
+                    return show(request, demo_id, error="Configurez d’abord le service invité de cet espace.")
                 return show(request, demo_id, demos.rotate(demo_id, valid_days(days)))
             raise DemoProblem("Action inconnue.")
         except DemoProblem as error:

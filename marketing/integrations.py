@@ -3,8 +3,7 @@ from hashlib import sha256
 import os
 import re
 import secrets
-from threading import Lock
-from time import monotonic
+from time import time
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -68,8 +67,6 @@ def send_approved(store, opportunity_id, draft_id, version_id, sender):
 
 def routes(store, render, require_csrf):
     router = APIRouter()
-    pending = {}
-    lock = Lock()
 
     def view(request, error=None, note=None, status=200):
         with store.connect() as db:
@@ -80,7 +77,8 @@ def routes(store, render, require_csrf):
         return render(request, "integrations.html", {
             "sender": sender, "settings": settings, "client": bool(gmail.client_config(store)),
             "whatsapp": whatsapp, "whatsapp_token": bool(os.environ.get("MARKETING_WHATSAPP_TOKEN")),
-            "worker": worker, "format_time": format_time, "guest_url": guest_origin()[0],
+            "worker": worker, "format_time": format_time,
+            "guest_url": None if store.path is None and not os.environ.get("MARKETING_GUEST_BASE_URL") else guest_origin()[0],
             "error": error, "note": note,
         }, status, form_action="'self' https://accounts.google.com")
 
@@ -99,12 +97,15 @@ def routes(store, render, require_csrf):
         oauth_state = secrets.token_urlsafe(32)
         verifier = secrets.token_urlsafe(48)
         challenge = urlsafe_b64encode(sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
-        with lock:
-            for key in [key for key, value in pending.items() if value[0] < monotonic()]:
-                pending.pop(key)
-            pending[oauth_state] = monotonic() + 600, verifier, settings["sender_email"], client
+        now = int(time())
+        with store.connect() as db:
+            db.execute("DELETE FROM gmail_oauth_pending WHERE expires_at <= ?", (now,))
+            db.execute("""
+                INSERT INTO gmail_oauth_pending(state, expires_at, verifier, sender_email, client_id)
+                VALUES (?, ?, ?, ?, ?)
+            """, (oauth_state, now + 600, verifier, settings["sender_email"], client["client_id"]))
         query = urlencode({
-            "client_id": client["client_id"], "redirect_uri": gmail.CALLBACK, "response_type": "code",
+            "client_id": client["client_id"], "redirect_uri": gmail.callback_uri(store), "response_type": "code",
             "scope": f"openid email {gmail.SEND_SCOPE}", "access_type": "offline", "prompt": "consent",
             "state": oauth_state, "code_challenge": challenge, "code_challenge_method": "S256",
             "login_hint": settings["sender_email"],
@@ -113,14 +114,20 @@ def routes(store, render, require_csrf):
 
     @router.get("/integrations/gmail/callback")
     def callback(request: Request, code: str = "", state: str = ""):
-        with lock:
-            attempt = pending.pop(state, None)
-        if not attempt or monotonic() >= attempt[0] or not code:
+        if not state or len(state) > 64:
             return view(request, error="Autorisation Google absente ou expirée. Relancez la connexion.", status=400)
-        _, verifier, expected, client = attempt
+        with store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            attempt = db.execute("SELECT * FROM gmail_oauth_pending WHERE state = ?", (state,)).fetchone()
+            db.execute("DELETE FROM gmail_oauth_pending WHERE state = ?", (state,))
+        client = gmail.client_config(store)
+        if (not attempt or int(time()) >= attempt["expires_at"] or not code or not client
+                or client["client_id"] != attempt["client_id"]):
+            return view(request, error="Autorisation Google absente ou expirée. Relancez la connexion.", status=400)
+        expected = attempt["sender_email"]
         try:
             credentials = gmail.provider_json(gmail.TOKEN_URL, data={
-                **client, "code": code, "code_verifier": verifier, "redirect_uri": gmail.CALLBACK,
+                **client, "code": code, "code_verifier": attempt["verifier"], "redirect_uri": gmail.callback_uri(store),
                 "grant_type": "authorization_code",
             }, form=True)
             if not credentials.get("refresh_token") or gmail.SEND_SCOPE not in credentials.get("scope", "").split():
@@ -130,7 +137,7 @@ def routes(store, render, require_csrf):
                 raise gmail.ProviderProblem("Le compte Google doit correspondre à l’expéditeur déclaré.")
             gmail.save_credential(store, expected, credentials["refresh_token"])
         except (OSError, gmail.ProviderProblem) as error:
-            message = str(error) if isinstance(error, gmail.ProviderProblem) else "Stockage Windows du jeton indisponible."
+            message = str(error) if isinstance(error, gmail.ProviderProblem) else "Protection du jeton Gmail indisponible."
             return view(request, error=message, status=400)
         return RedirectResponse("/integrations", status_code=303, headers={"Cache-Control": "no-store"})
 

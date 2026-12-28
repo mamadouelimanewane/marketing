@@ -36,6 +36,9 @@
   <div class="stack">
     <section class="panel">
       <h2>Analyser un dépôt</h2>
+      {% if remote_workspace %}
+      <p class="muted">Les dépôts du PC s’analysent dans la version Windows. Les preuves migrées restent consultables ci-dessous.</p>
+      {% else %}
       <form method="post" action="/products/{{ product.id }}/scan">
         <input type="hidden" name="token" value="{{ csrf }}">
         <label for="root">Chemin du dossier local</label>
@@ -47,6 +50,7 @@
         <p class="help" id="files-help">Un chemin relatif par ligne. Exemple&nbsp;: <code>docs/guide.md</code>. Choisissez uniquement des documents que vous pouvez conserver dans ce catalogue.</p>
         <button>Analyser les fichiers</button>
       </form>
+      {% endif %}
     </section>
     <section class="panel" id="analyse">
       <h2>Preuves produit</h2>

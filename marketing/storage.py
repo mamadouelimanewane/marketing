@@ -6,6 +6,7 @@ from .crm_storage import SCHEMA as CRM_SCHEMA
 from .demo_storage import SCHEMA as DEMO_SCHEMA
 from .directory import SCHEMA as DIRECTORY_SCHEMA
 from .gmail_transport import SCHEMA as PROVIDER_SCHEMA
+from .gmail_transport import OAUTH_SCHEMA
 from .outreach_storage import SCHEMA as OUTREACH_SCHEMA
 from .prospect_storage import initialize_prospecting
 from .strategy import SCHEMA as STRATEGY_SCHEMA
@@ -86,6 +87,7 @@ class Storage:
             db.executescript(OUTREACH_SCHEMA)
             db.executescript(DIRECTORY_SCHEMA)
             db.executescript(PROVIDER_SCHEMA)
+            db.executescript(OAUTH_SCHEMA)
             db.executescript(WORKER_SCHEMA)
 
     def catalogue(self):
