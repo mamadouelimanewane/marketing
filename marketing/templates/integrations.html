@@ -19,6 +19,12 @@
       <input type="hidden" name="token" value="{{ csrf }}">
       <button>{{ "Réautoriser Gmail" if sender else "Autoriser Gmail" }}</button>
     </form>
+    {% if sender %}
+    <form method="post" action="/integrations/gmail/verify">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button class="secondary">Vérifier la connexion sans envoyer de courriel</button>
+    </form>
+    {% endif %}
     {% endif %}
     <p class="help">Google autorise l’identité et l’envoi. Chaque courriel exige une version approuvée et une confirmation au moment de l’envoi.</p>
   </section>

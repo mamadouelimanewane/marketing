@@ -83,6 +83,16 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(self.post(draft + "/review", version_id=1, action="export").status_code, 409)
             provider.assert_called_once()
 
+    def test_verifies_gmail_connection_without_sending(self):
+        self.prepare()
+        with patch.object(gmail, "access_token", return_value="preview-token"), patch.object(
+            gmail, "provider_json", return_value={"email": self.sender, "email_verified": True},
+        ) as provider, patch.object(gmail, "send_message") as send:
+            result = self.post("/integrations/gmail/verify")
+            self.assertIn("Accès Gmail renouvelé", result.text)
+            provider.assert_called_once_with(gmail.PROFILE_URL, "preview-token")
+            send.assert_not_called()
+
     def test_oauth_requires_matching_sender_and_stores_protected_refresh_token(self):
         (self.root / "google-client.json").write_text(
             '{"installed":{"client_id":"desktop-test.apps.googleusercontent.com","client_secret":"test"}}',

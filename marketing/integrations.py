@@ -141,6 +141,21 @@ def routes(store, render, require_csrf):
             return view(request, error=message, status=400)
         return RedirectResponse("/integrations", status_code=303, headers={"Cache-Control": "no-store"})
 
+    @router.post("/integrations/gmail/verify")
+    def verify_gmail(request: Request, token: str = Form()):
+        require_csrf(token)
+        with store.connect() as db:
+            sender = gmail.connected_sender(db)
+        if not sender:
+            return view(request, error="Autorisez Gmail avant de vérifier la connexion.", status=409)
+        try:
+            identity = gmail.provider_json(gmail.PROFILE_URL, gmail.access_token(store, sender))
+            if normalize_email(identity.get("email", "")) != sender or identity.get("email_verified") is not True:
+                raise gmail.ProviderProblem("Google n’a pas confirmé l’identité de l’expéditeur.")
+        except gmail.ProviderProblem as error:
+            return view(request, error=str(error), status=409)
+        return view(request, note="Accès Gmail renouvelé et expéditeur vérifié. Aucun courriel envoyé.")
+
     @router.post("/integrations/gmail/send")
     def send(request: Request, token: str = Form(), opportunity_id: int = Form(), draft_id: int = Form(),
              version_id: int = Form(), sender: str = Form(), attest: bool = Form(default=False)):

@@ -171,6 +171,9 @@ def access_token(store, expected):
     result = provider_json(TOKEN_URL, data={**client, "refresh_token": refresh, "grant_type": "refresh_token"}, form=True)
     if not result.get("access_token"):
         raise ProviderProblem("Google n’a pas fourni de jeton Gmail utilisable.")
+    scope = result.get("scope")
+    if isinstance(scope, str) and SEND_SCOPE not in scope.split():
+        raise ProviderProblem("Google ne confirme plus la permission d’envoi Gmail. Réautorisez le compte.")
     return result["access_token"]
 
 
