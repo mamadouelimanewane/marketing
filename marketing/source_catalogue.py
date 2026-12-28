@@ -9,7 +9,7 @@ COUNTRIES = {
 CATEGORIES = {
     "internal": "Référentiel Appeldoffres", "procurement": "Marchés publics",
     "order": "Ordres et chambres professionnelles", "directory": "Annuaires institutionnels",
-    "network": "Réseaux sociaux", "other": "Autres sources",
+    "network": "Réseaux sociaux", "event": "Événements et filières", "other": "Autres sources",
 }
 SIGNALS = {
     "attribution": "Attribution publiée", "soumission": "Soumission documentée",
@@ -89,6 +89,15 @@ SOURCES = (
     ("facebook", "Facebook · Pages d’organisations", "", "network",
      "https://www.facebook.com/", "https://www.meta.com/actions/privacy-progress/", "reference",
      "Repérage manuel des pages publiques. Une collecte automatisée nécessite une autorisation de Meta."),
+    ("sn-fashion-week", "Dakar Fashion Week · Créateurs et marques", "SN", "event",
+     "https://dakarfashionweek.com/elementor-page-1064/", "https://dakarfashionweek.com/about-us/",
+     "reference", "Repérer les marques et ateliers. Rechercher ensuite leur site officiel ou une présentation autorisée."),
+    ("sn-fidak", "CICES · Foire internationale de Dakar", "SN", "event",
+     "https://cices.sn/nos-evenements/fidak/", "https://cices.sn/presentation/",
+     "reference", "Identifier des filières et organiser des introductions commerciales auprès des entreprises."),
+    ("sn-asepex", "ASEPEX · Filières exportatrices", "SN", "event",
+     "https://www.asepex.sn/", "", "reference",
+     "Repérer les programmes, filières et événements. Vérifier l’organisation sur son site ou une publication autorisée."),
 )
 
 # Clé, titre, priorité, organisations, utilisateur, décideur, signal, question, sources.

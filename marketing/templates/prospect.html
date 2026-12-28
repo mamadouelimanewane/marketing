@@ -7,6 +7,43 @@
   {% if prospect.registry_id %} · Identifiant {{ prospect.registry_id }}{% endif %}</p>
 {% if prospect.website %}<p><a href="{{ prospect.website }}" target="_blank" rel="noopener noreferrer">Site de l’organisation</a></p>{% endif %}
 <section class="panel">
+  <h2>Opportunités par produit</h2>
+  {% if opportunities %}
+  <ul class="items">
+    {% for opportunity in opportunities %}
+    <li class="product-row">
+      <div><a class="item-title" href="/crm/{{ opportunity.id }}">{{ opportunity.product_name }}</a>
+      <div class="muted">{{ opportunity.profile_name }}</div></div>
+      <span class="tag">{{ stages[opportunity.stage] }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if profiles %}
+  <details class="results">
+    <summary>Ouvrir une opportunité</summary>
+    <form method="post" action="/crm" class="results">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="prospect_id" value="{{ prospect.id }}">
+      <label for="profile-id">Produit et profil client</label>
+      <select id="profile-id" name="profile_id" required>
+        {% for profile in profiles %}<option value="{{ profile.id }}">{{ profile.product_name }} · {{ profile.name }}</option>{% endfor %}
+      </select>
+      <div class="form-grid">
+        <div><label for="kind">Type d’action</label><select id="kind" name="kind">
+          {% for code, label in task_types.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        </select></div>
+        <div><label for="due">Échéance</label><input type="date" id="due" name="due" value="{{ today }}" required></div>
+      </div>
+      <label for="action-title">Première action</label><input id="action-title" name="title" maxlength="240" required>
+      <button>Ouvrir l’opportunité</button>
+    </form>
+  </details>
+  {% else %}
+    <p><a href="/profiles/new">Créer un profil client pour ce pays</a></p>
+  {% endif %}
+</section>
+<section class="panel results">
   <h2>Provenance et faits observés</h2>
   {% for item in observations %}
   <article class="observation">

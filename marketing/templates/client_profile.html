@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Profil client · Direction commerciale IA{% endblock %}
+{% block content %}
+<a class="back" href="/profiles">← Profils clients</a>
+<h1>{{ "Modifier le profil" if profile_id else "Ajouter un profil client" }}</h1>
+<section class="panel">
+  <form method="post">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <div class="form-grid">
+      <div><label for="product-id">Produit</label>
+      <select id="product-id" name="product_id" required{% if profile_id %} disabled{% endif %}><option value="">Choisir un produit</option>
+        {% for product in products %}<option value="{{ product.id }}"{% if profile.product_id == product.id %} selected{% endif %}>{{ product.name }}</option>{% endfor %}
+      </select></div>
+      <div><label for="profile-country">Pays</label>
+      <select id="profile-country" name="country" required{% if profile_id %} disabled{% endif %}>
+        {% for code, label in countries.items() %}<option value="{{ code }}"{% if profile.country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></div>
+      <div><label for="priority">Priorité</label><select id="priority" name="priority">
+        {% for item in priorities %}<option{% if item == profile.priority %} selected{% endif %}>{{ item }}</option>{% endfor %}
+      </select></div>
+    </div>
+    <label for="profile-name">Nom du segment</label><input id="profile-name" name="name" maxlength="160" value="{{ profile.name|default('') }}" required>
+    <label for="organizations">Organisations visées</label><textarea id="organizations" name="organizations" rows="2" maxlength="600" required>{{ profile.organizations|default('') }}</textarea>
+    <div class="form-grid">
+      <div><label for="user-role">Utilisateur pressenti</label><input id="user-role" name="user_role" maxlength="160" value="{{ profile.user_role|default('') }}" required></div>
+      <div><label for="decision-role">Décideur pressenti</label><input id="decision-role" name="decision_role" maxlength="160" value="{{ profile.decision_role|default('') }}" required></div>
+    </div>
+    <label for="signal">Signal à rechercher</label><textarea id="signal" name="signal" rows="2" maxlength="600" required>{{ profile.signal|default('') }}</textarea>
+    <label for="question">Question à vérifier</label><textarea id="question" name="question" rows="2" maxlength="600" required>{{ profile.question|default('') }}</textarea>
+    <fieldset>
+      <legend>Sources du segment</legend>
+      <p class="help">Cochez les sources du pays ou multizones. Vous pouvez <a href="/sources">ajouter une publication au registre</a>.</p>
+      <div class="check-list">
+      {% for source in sources if not profile_id or source.country in ['', profile.country] %}
+        <label><input type="checkbox" name="sources" value="{{ source.slug }}"{% if source.slug in profile.sources %} checked{% endif %}>
+        {{ source.name }} · {{ countries.get(source.country, "Multizone") }}</label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    <button>Enregistrer le profil</button>
+  </form>
+</section>
+{% endblock %}

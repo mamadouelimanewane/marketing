@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 
+from .crm_storage import SCHEMA as CRM_SCHEMA
 from .prospect_storage import initialize_prospecting
 
 
@@ -73,6 +74,7 @@ class Storage:
                 SELECT 'Appeldoffres', 'Sénégal' WHERE NOT EXISTS (SELECT 1 FROM products)
             """)
             initialize_prospecting(db)
+            db.executescript(CRM_SCHEMA)
 
     def catalogue(self):
         with self.connect() as db:

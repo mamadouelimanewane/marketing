@@ -1,6 +1,6 @@
 # Direction commerciale IA
 
-Poste de travail commercial de Mamadou pour son portefeuille de logiciels. Le pilote Appeldoffres au Sénégal couvre le catalogue vérifiable, les profils clients, les sources de prospection et l’import d’organisations avec provenance.
+Poste de travail commercial de Mamadou pour son portefeuille de logiciels. Le pilote au Sénégal couvre le catalogue vérifiable, les profils clients, les sources, l’import d’organisations, la qualification et le pipeline commercial.
 
 ## Démarrage sous Windows
 
@@ -33,6 +33,23 @@ Le scanner effectue une lecture statique, limite la sélection à 20 fichiers de
 
 Le rapprochement s’effectue dans le même pays, par identifiant légal ou par nom normalisé. Le domaine sert à détecter les cas à revoir. Les identités incompatibles sont signalées sans fusion. Les preuves différentes restent liées à la même organisation et la réimportation d’une preuve identique ne la duplique pas. Une attribution historique ne justifie à elle seule ni un besoin actuel ni une autorisation de contact.
 
+## Lancer et suivre un produit
+
+1. **Lancements** présente l’inventaire de C:\gravity, les segments et canaux proposés, ainsi que les adaptations produit à vérifier. Préparer un lancement crée une fiche À vérifier et un premier profil. Les copies, archives et projets sur mesure ne sont pas ajoutés automatiquement au portefeuille. La boutique de robes attend l’identification de son dépôt et la confirmation de son modèle de vente.
+2. **Profils clients** permet de définir, par produit et par pays, la cible, les rôles, les signaux et les sources. Les mêmes organisations peuvent avoir des opportunités pour plusieurs produits. Facebook est une piste de repérage manuel d’entreprises, notamment pour la mode et le commerce. Les faits importés doivent provenir d'une publication dont l’usage est permis.
+3. **Prospects** permet d’ouvrir une opportunité, choisir le produit et le profil compatibles avec le pays et définir la première action. Qualifiez l’opportunité à partir des observations de l’organisation et des capacités approuvées du produit.
+4. **Pipeline** regroupe les étapes, les actions dues, les relances, les notes et les changements d’état. Une relance peut être replanifiée ou marquée effectuée. Le tableau filtre par produit et par étape. Une opportunité clôturée conserve son historique et ses actions en attente sont suspendues.
+
+### Barème de qualification
+
+| Facteur | Points | Justification |
+| --- | --- | --- |
+| Adéquation au profil | 40 | Une correspondance partielle vaut 20 et une correspondance confirmée vaut 40. Il faut une observation de l’organisation et l’explication de son lien avec la cible. |
+| Signal observé | 35 | Attribution 35, soumission 30, activité 25, inscription 10. Les plafonds de confiance et d’ancienneté s’affichent sur la fiche. Une attribution ou soumission publiée au moins trois années civiles auparavant est plafonnée à 10. |
+| Capacité vérifiée | 25 | Une capacité de l’analyse active, approuvée et reliée au besoin. Réévaluez ce facteur si la preuve ou le libellé approuvé change. |
+
+Les hypothèses d’entretien sont conservées hors du score. Les relances sont des tâches locales que Mamadou peut traiter et consigner. Les envois et notifications externes ne sont pas automatisés dans ce lot.
+
 ## Vérification
 
 ~~~powershell
@@ -42,6 +59,5 @@ Le rapprochement s’effectue dans le même pays, par identifiant légal ou par 
 
 ## Suite du pilote
 
-1. Qualification explicable et CRM avec prochaines actions.
-2. Brouillons ancrés dans les preuves, préférences de contact et validation avant usage.
-3. Démonstrations isolées et temporaires, activation et mesure de la conversion.
+1. Brouillons ancrés dans les preuves, préférences de contact et validation avant usage.
+2. Démonstrations isolées et temporaires, activation et mesure de la conversion.

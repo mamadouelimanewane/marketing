@@ -1,5 +1,7 @@
 import json
+from uuid import uuid4
 
+from .launch_catalogue import LAUNCHES
 from .source_catalogue import PROFILES, SOURCES, VERIFIED_ON
 
 
@@ -31,6 +33,7 @@ CREATE TABLE IF NOT EXISTS client_profiles (
     sources TEXT NOT NULL,
     UNIQUE(product_id, slug)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS client_profiles_name ON client_profiles(product_id, country, name COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS prospects (
     id INTEGER PRIMARY KEY,
     country TEXT NOT NULL,
@@ -113,13 +116,60 @@ class ProspectStorage:
                 VALUES (?, ?, ?, 'other', ?, '', 'import', ?, ?)
             """, ("custom:" + url, name, country, url, usage, today))
 
-    def profiles(self):
+    def profiles(self, product_id=0, country=""):
         with self.store.connect() as db:
             records = db.execute("""
                 SELECT c.*, p.name AS product_name FROM client_profiles c
-                JOIN products p ON p.id = c.product_id ORDER BY c.id
-            """).fetchall()
+                JOIN products p ON p.id = c.product_id WHERE (? = 0 OR p.id = ?)
+                AND (? = '' OR c.country = ?) ORDER BY p.id, c.id
+            """, (product_id, product_id, country, country)).fetchall()
         return [{**dict(record), "sources": json.loads(record["sources"])} for record in records]
+
+    def profile(self, profile_id):
+        with self.store.connect() as db:
+            record = db.execute("SELECT * FROM client_profiles WHERE id = ?", (profile_id,)).fetchone()
+        return {**dict(record), "sources": json.loads(record["sources"])} if record else None
+
+    def save_profile(self, fields, profile_id=None):
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if profile_id is None:
+                return db.execute("""
+                    INSERT INTO client_profiles(product_id, slug, country, name, priority, organizations,
+                        user_role, decision_role, signal, question, sources)
+                    VALUES (:product_id, :slug, :country, :name, :priority, :organizations,
+                        :user_role, :decision_role, :signal, :question, :sources)
+                """, {**fields, "slug": uuid4().hex, "sources": json.dumps(fields["sources"])}).lastrowid
+            db.execute("""
+                UPDATE client_profiles SET name = :name, priority = :priority, organizations = :organizations,
+                    user_role = :user_role, decision_role = :decision_role, signal = :signal, question = :question,
+                    sources = :sources WHERE id = :id
+            """, {**fields, "id": profile_id, "sources": json.dumps(fields["sources"])})
+            return profile_id
+
+    def prepare_launch(self, key):
+        launch = LAUNCHES[key]
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            product = db.execute("SELECT id FROM products WHERE name = ?", (launch.name,)).fetchone()
+            if product:
+                product_id = product["id"]
+            else:
+                product_id = db.execute(
+                    "INSERT INTO products(name, markets, audience) VALUES (?, 'Sénégal', ?)",
+                    (launch.name, launch.audience),
+                ).lastrowid
+                self.store.audit(db, product_id, "Fiche de lancement préparée")
+            if key != "appel" or not db.execute(
+                "SELECT 1 FROM client_profiles WHERE product_id = ? AND country = 'SN'", (product_id,)
+            ).fetchone():
+                db.execute("""
+                    INSERT OR IGNORE INTO client_profiles(product_id, slug, country, name, priority, organizations,
+                        user_role, decision_role, signal, question, sources)
+                    VALUES (?, ?, 'SN', ?, 'À tester', ?, ?, ?, ?, ?, ?)
+                """, (product_id, f"launch-{key}", launch.profile, launch.audience, launch.user,
+                      launch.buyer, launch.signal, launch.question, json.dumps(launch.sources)))
+            return product_id
 
     def list_prospects(self, country, source_id, query, page):
         with self.store.connect() as db:

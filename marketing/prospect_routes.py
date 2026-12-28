@@ -6,6 +6,8 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
+from .crm_storage import CRMStorage, PIPELINE, TASK_TYPES
+from .launch_catalogue import INVENTORY, LAUNCHES
 from .prospect_import import (CSV_COLUMNS, CSV_LIMIT, SNAPSHOT_LIMIT, ImportProblem, blocked_source,
                               normalize, parse_csv, parse_snapshot, web_url)
 from .prospect_storage import ProspectStorage
@@ -15,15 +17,97 @@ from .source_catalogue import APP_SOURCE, CATEGORIES, COUNTRIES, SIGNALS
 def routes(store, render, require_csrf):
     router = APIRouter()
     prospects = ProspectStorage(store)
+    crm = CRMStorage(store)
+    profile_fields = {"name": 160, "organizations": 600, "user_role": 160, "decision_role": 160,
+                      "signal": 600, "question": 600}
+    priorities = ("Pilote prioritaire", "À tester", "Exploratoire")
 
     def view(request, template, values, status=200):
         return render(request, template, {"countries": COUNTRIES,
                                           "categories": CATEGORIES, "signals": SIGNALS, **values}, status)
 
     @router.get("/profiles")
-    def client_profiles(request: Request):
-        return view(request, "profiles.html", {"profiles": prospects.profiles(),
+    def client_profiles(request: Request, product: int = 0, country: str = ""):
+        if product < 0 or (country and country not in COUNTRIES):
+            raise HTTPException(400, "Filtre invalide.")
+        return view(request, "profiles.html", {
+            "profiles": prospects.profiles(product, country), "products": store.catalogue(),
+            "selected_product": product, "country": country,
+            "sources": {source["slug"]: source for source in prospects.sources()},
+        })
+
+    def profile_page(request, profile_id=None, product_id=0, values=None, error=None):
+        profile = prospects.profile(profile_id) if profile_id is not None else None
+        if profile_id is not None and profile is None:
+            raise HTTPException(404, "Profil client introuvable.")
+        return view(request, "client_profile.html", {
+            "profile": values or profile or {"product_id": product_id, "country": "SN", "sources": []},
+            "profile_id": profile_id, "products": store.catalogue(), "sources": prospects.sources(),
+            "priorities": priorities, "error": error,
+        }, 400 if error else 200)
+
+    async def save_profile(request, profile_id=None):
+        form = await request.form()
+        require_csrf(str(form.get("token", "")))
+        fields = {key: str(form.get(key, "")).strip() for key in profile_fields}
+        fields["priority"] = str(form.get("priority", ""))
+        fields["sources"] = list(dict.fromkeys(str(value) for value in form.getlist("sources")))
+        original = prospects.profile(profile_id) if profile_id is not None else None
+        if profile_id is not None and original is None:
+            raise HTTPException(404, "Profil client introuvable.")
+        chosen_product = str(form.get("product_id", ""))
+        fields["product_id"] = original["product_id"] if original else (
+            int(chosen_product) if chosen_product.isdecimal() and len(chosen_product) < 12 else 0
+        )
+        fields["country"] = original["country"] if original else str(form.get("country", ""))
+        available = {source["slug"] for source in prospects.sources()
+                     if source["country"] in {"", fields["country"]}}
+        error = None
+        if fields["product_id"] not in {row["id"] for row in store.catalogue()} or fields["country"] not in COUNTRIES:
+            error = "Choisissez un produit et un pays."
+        elif fields["priority"] not in priorities or any(
+            not 1 <= len(fields[key]) <= limit for key, limit in profile_fields.items()
+        ):
+            error = "Renseignez le profil, le signal et la question dans les limites affichées."
+        elif not set(fields["sources"]).issubset(available):
+            error = "Les sources doivent correspondre au pays du profil ou couvrir plusieurs pays."
+        if error:
+            return profile_page(request, profile_id, values=fields, error=error)
+        try:
+            saved = prospects.save_profile(fields, profile_id)
+        except sqlite3.IntegrityError:
+            return profile_page(request, profile_id, values=fields,
+                                error="Ce nom de profil existe déjà pour ce produit et ce pays.")
+        return RedirectResponse(f"/profiles?product={fields['product_id']}#profil-{saved}", status_code=303)
+
+    @router.get("/profiles/new")
+    def new_profile(request: Request, product: int = 0):
+        return profile_page(request, product_id=product)
+
+    @router.post("/profiles/new")
+    async def create_profile(request: Request):
+        return await save_profile(request)
+
+    @router.get("/profiles/{profile_id}/edit")
+    def edit_profile(request: Request, profile_id: int):
+        return profile_page(request, profile_id)
+
+    @router.post("/profiles/{profile_id}/edit")
+    async def update_profile(request: Request, profile_id: int):
+        return await save_profile(request, profile_id)
+
+    @router.get("/launches")
+    def launches(request: Request):
+        return view(request, "launches.html", {"launches": LAUNCHES, "inventory": INVENTORY,
                     "sources": {source["slug"]: source for source in prospects.sources()}})
+
+    @router.post("/launches/{key}")
+    def prepare_launch(key: str, token: str = Form()):
+        require_csrf(token)
+        if key not in LAUNCHES:
+            raise HTTPException(404, "Piste de lancement introuvable.")
+        product_id = prospects.prepare_launch(key)
+        return RedirectResponse(f"/profiles?product={product_id}", status_code=303)
 
     @router.get("/sources")
     def sources_page(request: Request, country: str = "", category: str = ""):
@@ -133,6 +217,11 @@ def routes(store, render, require_csrf):
         prospect, observations = prospects.dossier(prospect_id)
         if prospect is None:
             raise HTTPException(404, "Prospect introuvable.")
-        return view(request, "prospect.html", {"prospect": prospect, "observations": observations})
+        profiles, opportunities = crm.for_prospect(prospect_id, prospect["country"])
+        return view(request, "prospect.html", {
+            "prospect": prospect, "observations": observations, "profiles": profiles,
+            "opportunities": opportunities, "stages": PIPELINE, "task_types": TASK_TYPES,
+            "today": date.today().isoformat(),
+        })
 
     return router

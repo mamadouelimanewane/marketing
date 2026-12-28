@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Lancements · Direction commerciale IA{% endblock %}
+{% block content %}
+<h1>Lancements de produits</h1>
+<p class="page-intro">Pistes commerciales à vérifier pour le Sénégal. Les adaptations proposées iront dans la feuille de route du produit après validation.</p>
+<div class="cards">
+{% for key, launch in launches.items() %}
+  <article class="panel">
+    <h2>{{ launch.name }}</h2>
+    <p class="muted">{% if launch.repository %}<code>{{ launch.repository }}</code> · {% endif %}{{ launch.evidence }}</p>
+    <dl class="details">
+      <dt>Segment de départ</dt><dd>{{ launch.profile }}</dd>
+      <dt>Signal à vérifier</dt><dd>{{ launch.signal }}</dd>
+      <dt>Adaptation à tester</dt><dd>{{ launch.idea }}</dd>
+    </dl>
+    <ul class="source-links" aria-label="Sources de repérage">
+    {% for slug in launch.sources if slug in sources %}
+      <li><a href="/sources#source-{{ slug }}">{{ sources[slug].name }}</a></li>
+    {% endfor %}
+    </ul>
+    <form method="post" action="/launches/{{ key }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button class="secondary">Préparer le lancement</button>
+    </form>
+  </article>
+{% endfor %}
+</div>
+<section class="panel results">
+  <h2>Inventaire des dossiers Gravity</h2>
+  <dl class="details inventory">
+  {% for category, folders in inventory %}
+    <dt>{{ category }}</dt><dd>{{ folders }}</dd>
+  {% endfor %}
+  </dl>
+</section>
+{% endblock %}
