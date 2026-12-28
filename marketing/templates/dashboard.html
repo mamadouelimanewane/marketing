@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Portefeuille</h1>
+<div class="stats">
+  <div class="stat"><strong>{{ products|length }}</strong><span>Produits</span></div>
+  <div class="stat"><strong>{{ products|sum(attribute='approved') }}</strong><span>Capacités validées</span></div>
+  <div class="stat"><strong>{{ products|sum(attribute='pending') }}</strong><span>Preuves à examiner</span></div>
+</div>
+<div class="layout">
+  <section class="panel">
+    <h2>Produits</h2>
+    <ul class="items">
+    {% for product in products %}
+      <li class="product-row">
+        <div>
+          <a class="item-title" href="/products/{{ product.id }}">{{ product.name }}</a>
+          <div class="muted">{{ product.markets or "Marché à renseigner" }}</div>
+        </div>
+        {% if product.scanned_at and product.pending %}
+          <span class="tag">{{ product.pending }} à examiner</span>
+        {% elif product.scanned_at %}
+          <span class="tag">{{ product.approved }} validée(s)</span>
+        {% else %}
+          <span class="tag">À analyser</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Ajouter un produit</h2>
+    <form method="post" action="/products">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="new-name">Nom</label>
+      <input id="new-name" name="name" maxlength="100" required>
+      <button>Créer la fiche</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

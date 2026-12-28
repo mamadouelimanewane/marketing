@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Direction commerciale IA{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <nav class="wrap" aria-label="Navigation principale">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span> Direction commerciale IA</a>
+      <a class="nav-link" href="/">Portefeuille</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

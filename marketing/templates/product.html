@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} · Direction commerciale IA{% endblock %}
+{% block content %}
+<a class="back" href="/">← Portefeuille</a>
+<h1>{{ product.name }}</h1>
+<div class="layout detail">
+  <section class="panel">
+    <h2>Fiche produit</h2>
+    <form method="post" action="/products/{{ product.id }}/profile">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="name">Nom</label>
+      <input id="name" name="name" value="{{ profile.name }}" maxlength="100" required>
+      <label for="stage">Maturité</label>
+      <select id="stage" name="stage">
+        {% for stage in stages %}
+        <option value="{{ stage }}"{% if profile.stage == stage %} selected{% endif %}>{{ stage }}</option>
+        {% endfor %}
+      </select>
+      <label for="value">Proposition de valeur</label>
+      <textarea id="value" name="value" rows="3" maxlength="1200">{{ profile.value }}</textarea>
+      <label for="audience">Public cible</label>
+      <textarea id="audience" name="audience" rows="2" maxlength="500">{{ profile.audience }}</textarea>
+      <label for="markets">Pays et marchés</label>
+      <input id="markets" name="markets" value="{{ profile.markets }}" maxlength="250">
+      <label for="pricing">Tarif et devise</label>
+      <input id="pricing" name="pricing" value="{{ profile.pricing }}" maxlength="250">
+      <label for="demo_url">URL de démonstration</label>
+      <input id="demo_url" type="url" name="demo_url" value="{{ profile.demo_url }}" maxlength="500">
+      <button>Enregistrer la fiche</button>
+    </form>
+  </section>
+  <div class="stack">
+    <section class="panel">
+      <h2>Analyser un dépôt</h2>
+      <form method="post" action="/products/{{ product.id }}/scan">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="root">Chemin du dossier local</label>
+        <input id="root" name="root" value="{{ entered_selection.root if entered_selection else (current.root if current else '') }}"
+               placeholder="C:\chemin\vers\mon-produit" maxlength="1024" required>
+        <label for="files">Fichiers autorisés</label>
+        <textarea id="files" name="files" rows="4" maxlength="6000" required
+                  aria-describedby="files-help">{{ entered_selection.files if entered_selection else 'README.md' }}</textarea>
+        <p class="help" id="files-help">Un chemin relatif par ligne. Exemple&nbsp;: <code>docs/guide.md</code>. Choisissez uniquement des documents que vous pouvez conserver dans ce catalogue.</p>
+        <button>Analyser les fichiers</button>
+      </form>
+    </section>
+    <section class="panel" id="analyse">
+      <h2>Preuves produit</h2>
+      {% if selected %}
+        <p class="muted">{{ "Analyse active" if selected.id == current.id else "Analyse archivée" }} · {{ selected.scanned_at }} UTC</p>
+        {% if selected.id != current.id %}<p><a href="/products/{{ product.id }}#analyse">Retour à l’analyse active</a></p>{% endif %}
+        {% for file in files %}
+          <article class="scan-file">
+            <h3>{{ file.path }}</h3>
+            <p class="muted">{{ file.status }}{% if file.change is defined %} · {{ file.change }}{% endif %}</p>
+            {% for excerpt in file.excerpts %}
+              <div class="excerpt" id="preuve-{{ excerpt.id }}">
+                <small>Ligne {{ excerpt.line }}</small>
+                <blockquote>{{ excerpt.excerpt }}</blockquote>
+                {% if excerpt.approved_at %}
+                  <p class="approved">Validée · {{ excerpt.claim }}</p>
+                {% endif %}
+                {% if selected.id == current.id %}
+                  <form method="post" action="/products/{{ product.id }}/evidence/{{ excerpt.id }}">
+                    <input type="hidden" name="token" value="{{ csrf }}">
+                    {% if excerpt.approved_at %}
+                      <button name="action" value="withdraw" class="secondary">Retirer la validation</button>
+                    {% else %}
+                      <label for="claim-{{ excerpt.id }}">Capacité confirmée par cette preuve</label>
+                      <input id="claim-{{ excerpt.id }}" name="claim" maxlength="240" required>
+                      <button name="action" value="approve" class="secondary">Valider la capacité</button>
+                    {% endif %}
+                  </form>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </article>
+        {% endfor %}
+        {% if scans|length > 1 %}
+          <details>
+            <summary>Historique des analyses</summary>
+            <ul>
+            {% for scan in scans %}
+              <li><a href="/products/{{ product.id }}?revision={{ scan.id }}#analyse">{{ scan.scanned_at }} UTC · analyse {{ scan.id }}</a></li>
+            {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+      {% else %}
+        <p class="muted">Les extraits à examiner apparaîtront après la première analyse.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
