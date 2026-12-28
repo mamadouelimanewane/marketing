@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Brouillons · Direction commerciale IA{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Brouillons commerciaux</h1><a class="button-link" href="/crm">Ouvrir une opportunité</a></div>
+<form class="panel filters" method="get" action="/campaigns" aria-label="Filtrer les brouillons">
+  <div><label for="product">Produit</label><select id="product" name="product">
+    <option value="0">Tous</option>
+    {% for product in products %}<option value="{{ product.id }}"{% if product.id == selected_product %} selected{% endif %}>{{ product.name }}</option>{% endfor %}
+  </select></div>
+  <button>Filtrer</button>
+</form>
+<section class="panel results">
+  {% if drafts %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Brouillon</th><th>Organisation et produit</th><th>Type</th><th>État</th></tr></thead>
+    <tbody>
+    {% for draft in drafts %}
+      <tr><td><a href="/crm/{{ draft.opportunity_id }}/outreach/{{ draft.id }}">{{ draft.subject }}</a>
+        <br><small>Version {{ draft.number }}</small></td>
+      <td>{{ draft.prospect_name }}<br><small>{{ draft.product_name }}</small></td>
+      <td>{{ kinds[draft.kind] }}</td>
+      <td>{% if draft.sent_at %}Envoi consigné{% elif draft.reviewed_at %}Validation enregistrée{% else %}À valider{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Préparez un premier contact ou une relance depuis une opportunité.</p>{% endif %}
+  {% if page > 1 or more %}
+    <nav class="inline-links pagination" aria-label="Pages des brouillons">
+      {% if page > 1 %}<a href="?product={{ selected_product }}&amp;page={{ page - 1 }}">← Précédent</a>{% endif %}
+      <span>Page {{ page }}</span>
+      {% if more %}<a href="?product={{ selected_product }}&amp;page={{ page + 1 }}">Suivant →</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

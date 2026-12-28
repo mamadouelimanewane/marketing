@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ kind }} · {{ context.product_name }}{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ context.id }}/outreach">← Brouillons de l’opportunité</a>
+<div class="page-heading"><h1>{{ kind }}</h1>
+  <span class="tag">{% if version.sent_at %}Envoi consigné{% elif approved %}Approuvé{% else %}À valider{% endif %}</span></div>
+<p class="page-intro">{{ context.prospect_name }} · {{ context.product_name }} · Version {{ version.number }}</p>
+<div class="layout">
+  <div class="stack">
+    <section class="panel">
+      <h2>Version enregistrée</h2>
+      <dl class="details">
+        <dt>Destinataire</dt><dd>{{ contact.email if contact else "À choisir" }}</dd>
+        <dt>Objet</dt><dd>{{ version.subject }}</dd>
+      </dl>
+      <pre class="draft-body">{{ version.body }}</pre>
+      {% if version.sent_at %}
+        <p class="approved">Envoi manuel consigné le {{ version.sent_at }} UTC.</p>
+      {% elif issue %}
+        <p class="muted">{{ issue }}</p>
+      {% elif approved %}
+        <p class="approved">Version approuvée le {{ review.reviewed_at }} UTC.</p>
+        <div class="inline-links">
+          <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
+            <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+            <button name="action" value="export">Télécharger le courriel approuvé</button>
+          </form>
+          <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
+            <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+            <button class="secondary" name="action" value="revoke">Retirer la validation</button>
+          </form>
+        </div>
+        <p class="help">Le téléchargement prépare un envoi manuel. Consignez l’envoi après l’avoir effectué dans votre messagerie.</p>
+        <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
+          <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+          <label class="checkbox"><input type="checkbox" name="attest" value="true" required> J’ai envoyé cette version à l’adresse affichée.</label>
+          <button class="secondary" name="action" value="sent">Consigner l’envoi manuel</button>
+        </form>
+      {% else %}
+        <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
+          <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+          <label class="checkbox"><input type="checkbox" name="attest" value="true" required>
+            J’ai vérifié le texte, ses preuves, l’autorisation, le destinataire et la possibilité de s’opposer.</label>
+          <button name="action" value="approve">Valider cette version</button>
+        </form>
+      {% endif %}
+    </section>
+    {% if not version.sent_at and not closed %}
+    <details class="panel" {% if entered.id != version.id or error %}open{% endif %}>
+      <summary>Modifier le texte ou le destinataire</summary>
+      <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/edit" class="results">
+        <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+        <label for="edit-contact">Destinataire</label><select id="edit-contact" name="contact_id">
+          <option value="0">À choisir plus tard</option>
+          {% for row in contacts %}
+            <option value="{{ row.id }}"{% if entered.contact_id == row.id %} selected{% endif %}>{{ row.email }}{% if row.opposed_at %} · opposition{% endif %}</option>
+          {% endfor %}
+        </select>
+        <label for="edit-observation">Preuve du prospect</label><select id="edit-observation" name="observation_id" required>
+          {% for item in observations %}
+          <option value="{{ item.id }}"{% if entered.observation_id == item.id %} selected{% endif %}>{{ signals[item.signal] }} · {{ item.fact|truncate(100, True) }}</option>
+          {% endfor %}
+        </select>
+        <label for="edit-capacity">Capacité produit citée</label><select id="edit-capacity" name="capability_id">
+          <option value="0">Aucune capacité citée</option>
+          {% for item in capacities %}<option value="{{ item.id }}"{% if entered.capability_id == item.id %} selected{% endif %}>{{ item.claim }}</option>{% endfor %}
+        </select>
+        <label for="edit-subject">Objet</label><input id="edit-subject" name="subject" maxlength="160" value="{{ entered.subject }}" required>
+        <label for="edit-body">Texte</label><textarea id="edit-body" name="body" maxlength="6000" rows="13" required>{{ entered.body }}</textarea>
+        <p class="help">Toute modification crée une version à valider. Mettez aussi le texte à jour si vous changez une preuve.</p>
+        <button>Enregistrer les modifications</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  <div class="stack">
+    <section class="panel">
+      <h2>Preuves et autorisation</h2>
+      {% if observation %}
+        <h3>{{ signals[observation.signal] }}</h3>
+        <p>{{ observation.fact }}</p>
+        <p class="muted">{{ observation.source_name }} · observée le {{ observation.observed_at }}{% if observation.publication_year %} · publication {{ observation.publication_year }}{% endif %}</p>
+        <p><a href="{{ observation.url }}" target="_blank" rel="noopener noreferrer">Consulter la preuve du prospect</a></p>
+      {% endif %}
+      {% if version.capability_claim %}
+        <h3>Capacité produit retenue</h3>
+        <p>{{ version.capability_claim }} · <a href="/products/{{ context.product_id }}#preuve-{{ version.capability_id }}">Vérifier la fiche produit</a></p>
+      {% endif %}
+      {% if contact and contact.permission_id %}
+        <h3>Autorisation de contact</h3>
+        <p>{{ permission_types[contact.permission_kind] }} · {{ contact.recorded_on }}</p>
+        <p class="muted">{{ contact.basis }}</p>
+      {% endif %}
+      <a href="/crm/{{ context.id }}/outreach#destinataires">Gérer le destinataire et son autorisation</a>
+    </section>
+    <section class="panel">
+      <h2>Historique des versions</h2>
+      {% for entry in history %}
+        <details class="observation">
+          <summary>Version {{ entry.number }} · {{ entry.written_at }} UTC</summary>
+          <p>{{ entry.email or "Destinataire à choisir" }} · {{ entry.subject }}</p>
+          {% if entry.reviewed_at %}<p class="muted">Validation enregistrée le {{ entry.reviewed_at }} UTC.</p>{% endif %}
+          <pre class="draft-body">{{ entry.body }}</pre>
+        </details>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

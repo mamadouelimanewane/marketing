@@ -1,6 +1,6 @@
 # Direction commerciale IA
 
-Poste de travail commercial de Mamadou pour son portefeuille de logiciels. Le pilote au Sénégal couvre le catalogue vérifiable, les profils clients, les sources, l’import d’organisations, la qualification et le pipeline commercial.
+Poste de travail commercial de Mamadou pour son portefeuille de logiciels. Le pilote au Sénégal couvre le catalogue vérifiable, les profils clients, les sources, l’import d’organisations, la qualification, le pipeline et les brouillons de courriel.
 
 ## Démarrage sous Windows
 
@@ -50,6 +50,15 @@ Le rapprochement s’effectue dans le même pays, par identifiant légal ou par 
 
 Les hypothèses d’entretien sont conservées hors du score. Les relances sont des tâches locales que Mamadou peut traiter et consigner. Les envois et notifications externes ne sont pas automatisés dans ce lot.
 
+## Préparer et valider un courriel
+
+1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.
+2. Documentez une demande du prospect ou son consentement préalable pour l’adresse et le produit concernés. Un brouillon peut être préparé sans adresse, puis complété lorsque le destinataire est autorisé. Une opposition bloque cette adresse pour tous les produits, même si elle a été consignée avant toute autorisation.
+3. Relisez le texte, les preuves et le destinataire dans la version enregistrée. Confirmez la validation et téléchargez le message exact. Toute modification du texte, du destinataire ou des preuves exige une nouvelle validation. Le téléchargement est aussi bloqué par une autorisation expirée ou modifiée, une opposition, une capacité retirée ou une opportunité clôturée.
+4. Envoyez le message depuis votre messagerie, puis confirmez l’envoi manuel dans l’application. Le premier contact consigné permet de préparer une relance à la même adresse. Chaque relance a sa propre validation. Les révisions, validations, exports et envois déclarés restent traçables.
+
+Le registre de contact documente la permission. Il ne déduit aucun consentement à partir d’une adresse publique ou d’une observation de marché. [Loi sénégalaise n° 2008-12, art. 47](https://www.wipo.int/wipolex/fr/legislation/details/6229) · [Loi n° 2008-08, art. 16](https://www.vie-publique.sn/documents/8429/loi-n-2008-08-du-25-janvier-2008-sur-les-transactions-electroniques-au-senegal)
+
 ## Vérification
 
 ~~~powershell
@@ -59,5 +68,4 @@ Les hypothèses d’entretien sont conservées hors du score. Les relances sont 
 
 ## Suite du pilote
 
-1. Brouillons ancrés dans les preuves, préférences de contact et validation avant usage.
-2. Démonstrations isolées et temporaires, activation et mesure de la conversion.
+1. Démonstrations isolées et temporaires, activation et mesure de la conversion.

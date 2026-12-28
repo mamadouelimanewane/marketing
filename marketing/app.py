@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .crm_routes import routes as crm_routes
+from .outreach_routes import routes as outreach_routes
 from .prospect_routes import routes as prospect_routes
 from .scanner import scan, ScanError
 from .storage import Storage
@@ -51,6 +52,7 @@ def create_app(database: Path | None = None) -> FastAPI:
 
     app.include_router(prospect_routes(store, render, require_csrf))
     app.include_router(crm_routes(store, render, require_csrf))
+    app.include_router(outreach_routes(store, render, require_csrf))
 
     def product_page(request, product_id, selected_scan=None, error=None, status=200,
                      entered_profile=None, entered_selection=None):

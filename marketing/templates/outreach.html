@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Brouillons · {{ context.prospect_name }}{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ context.id }}">← Opportunité</a>
+<h1>Brouillons et destinataires</h1>
+<p class="page-intro">{{ context.prospect_name }} · {{ context.product_name }} · {{ context.profile_name }}</p>
+<div class="layout detail">
+  <div class="stack">
+    <section class="panel">
+      <h2>Brouillons de cette opportunité</h2>
+      {% if drafts %}
+        <ul class="items">
+          {% for draft in drafts %}
+            <li class="product-row">
+              <div><a class="item-title" href="/crm/{{ context.id }}/outreach/{{ draft.id }}">{{ draft.subject }}</a>
+                <div class="muted">{{ kinds[draft.kind] }} · version {{ draft.number }}</div></div>
+              <span class="tag">{% if draft.sent_at %}Envoi consigné{% elif draft.reviewed_at %}Validation enregistrée{% else %}À valider{% endif %}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Aucun brouillon pour cette opportunité.</p>
+      {% endif %}
+    </section>
+    <section class="panel">
+      <h2>Préparer un courriel</h2>
+      {% if closed %}
+        <p class="muted">L’opportunité est clôturée.</p>
+      {% elif not observations %}
+        <p class="muted">Ajoutez une observation sourcée à l’organisation pour commencer.</p>
+      {% else %}
+        <form method="post" action="/crm/{{ context.id }}/outreach/drafts">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <label for="draft-kind">Type de message</label><select id="draft-kind" name="kind">
+            {% for code, label in kinds.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+          </select>
+          <label for="draft-contact">Destinataire</label>
+          <select id="draft-contact" name="contact_id" aria-describedby="draft-contact-help">
+            <option value="0">À choisir plus tard</option>
+            {% for contact in contacts if not contact.opposed_at %}
+              <option value="{{ contact.id }}">{{ contact.email }}{% if contact.intro_sent %} · premier contact consigné{% endif %}</option>
+            {% endfor %}
+          </select>
+          <p class="help" id="draft-contact-help">Pour une relance, choisissez l’adresse du premier contact consigné.</p>
+          <label for="draft-observation">Fait observé chez ce prospect</label>
+          <select id="draft-observation" name="observation_id" required>
+            <option value="">Choisir une preuve</option>
+            {% for item in observations %}
+              <option value="{{ item.id }}"{% if item.id == (context.signal_observation or context.fit_observation) %} selected{% endif %}>{{ signals[item.signal] }}{% if item.publication_year %} · {{ item.publication_year }}{% endif %} · {{ item.fact|truncate(100, True) }}</option>
+            {% endfor %}
+          </select>
+          <label for="draft-capacity">Capacité approuvée à citer</label><select id="draft-capacity" name="capability_id">
+            <option value="0">Demander un échange exploratoire</option>
+            {% for item in capacities %}<option value="{{ item.id }}">{{ item.claim }}</option>{% endfor %}
+          </select>
+          <button>Préparer le brouillon</button>
+        </form>
+      {% endif %}
+    </section>
+  </div>
+  <section class="panel" id="destinataires">
+    <h2>Destinataires et autorisations</h2>
+    {% for contact in contacts %}
+      <article class="observation">
+        <h3>{{ contact.email }}</h3>
+        {% if contact.opposed_at %}
+          <p class="muted">Opposition enregistrée · {{ contact.opposition_reason }}</p>
+        {% elif contact.permission_id %}
+          <p class="muted">{{ permission_types[contact.permission_kind] }} · {{ contact.recorded_on }}
+            {% if contact.expires_on %} · expire le {{ contact.expires_on }}{% endif %}</p>
+          <p>{{ contact.basis }}</p>
+        {% else %}
+          <p class="muted">Autorisation à documenter pour ce produit.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+    <details class="results"{% if not contacts %} open{% endif %}>
+      <summary>Enregistrer une autorisation pour {{ context.product_name }}</summary>
+      <form method="post" action="/crm/{{ context.id }}/outreach/permissions" class="results">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="email">Adresse professionnelle</label><input type="email" id="email" name="email" maxlength="254" required>
+        <label for="permission-kind">Origine de l’autorisation</label>
+        <select id="permission-kind" name="kind">
+          {% for code, label in permission_types.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        </select>
+        <div class="form-grid">
+          <div><label for="recorded-on">Date du justificatif</label><input type="date" id="recorded-on" name="recorded_on" value="{{ today }}" max="{{ today }}" required></div>
+          <div><label for="expires-on">Expiration, si applicable</label><input type="date" id="expires-on" name="expires_on"></div>
+        </div>
+        <label for="basis">Référence du consentement ou de la demande</label>
+        <textarea id="basis" name="basis" maxlength="600" rows="2" required aria-describedby="permission-help"></textarea>
+        <p id="permission-help" class="help">Indiquez où retrouver la preuve de l’accord pour ce produit. Une adresse publiée ne constitue pas un accord.</p>
+        <button>Enregistrer l’autorisation</button>
+      </form>
+    </details>
+    <details class="results">
+      <summary>Consigner une opposition</summary>
+      <form method="post" action="/crm/{{ context.id }}/outreach/oppositions" class="results">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="opposed-email">Adresse visée</label><input type="email" id="opposed-email" name="email" maxlength="254" required>
+        <label for="opposition-reason">Référence de la demande d’arrêt</label>
+        <textarea id="opposition-reason" name="reason" maxlength="600" rows="2" required></textarea>
+        <button class="secondary">Bloquer les envois à cette adresse</button>
+      </form>
+    </details>
+  </section>
+</div>
+{% endblock %}

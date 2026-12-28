@@ -96,6 +96,9 @@ legend { font-weight: 650; padding-inline: .3rem; }
 .score { color: var(--accent); font-size: 1.45rem; }
 .tag.overdue { color: #752d23; background: #fff1ec; }
 .details.inventory { grid-template-columns: minmax(0, min(16rem, 42%)) minmax(0, 1fr); gap: .75rem; }
+.draft-body { margin: 1rem 0; padding: .95rem; background: #f5f8f7; border-radius: .55rem; font: inherit; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.checkbox { display: flex; gap: .55rem; align-items: flex-start; }
+.checkbox input { width: auto; margin-top: .25rem; }
 
 @media (max-width: 720px) {
   main { padding-top: 1.5rem; }
