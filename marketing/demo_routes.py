@@ -11,8 +11,8 @@ from .demo_scenarios import SCENARIOS
 from .demo_storage import DemoProblem, DemoStorage, now_epoch
 
 
-def guest_origin():
-    value = os.environ.get("MARKETING_GUEST_BASE_URL", "http://127.0.0.1:8766").rstrip("/")
+def guest_origin(base_url=None):
+    value = (base_url or os.environ.get("MARKETING_GUEST_BASE_URL", "http://127.0.0.1:8766")).rstrip("/")
     try:
         parts = urlsplit(value)
         loopback = parts.hostname in {"127.0.0.1", "localhost"}

@@ -1,4 +1,4 @@
-"""Prépare les tâches commerciales locales sans effectuer d’envoi."""
+"""Prépare les tâches commerciales sans effectuer d’envoi."""
 
 import argparse
 from datetime import date
@@ -27,8 +27,9 @@ CREATE TABLE IF NOT EXISTS worker_followups (
 
 
 def tick(store):
-    today, now = date.today().isoformat(), now_epoch()
     with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        today, now = date.today().isoformat(), now_epoch()
         candidates = db.execute("""
             SELECT t.id, t.opportunity_id, prepared.id AS contact_id,
                 COALESCE(q.signal_observation, q.fit_observation,
@@ -49,18 +50,17 @@ def tick(store):
                 AND o.stage NOT IN ('won','lost') AND NOT EXISTS (SELECT 1 FROM worker_followups w WHERE w.task_id = t.id)
             ORDER BY t.due_on, t.id LIMIT 25
         """, (today, today)).fetchall()
-    outreach = OutreachStorage(store)
-    for row in candidates:
-        if not row["observation_id"]:
-            continue
-        try:
-            draft = outreach.generate(row["opportunity_id"], "followup", row["contact_id"], row["observation_id"], None)
-        except OutreachProblem:
-            continue
-        with store.connect() as db:
-            db.execute("INSERT OR IGNORE INTO worker_followups(task_id, draft_id) VALUES (?, ?)", (row["id"], draft))
+        for row in candidates:
+            if not row["observation_id"]:
+                continue
+            try:
+                draft = OutreachStorage.generate_in_transaction(
+                    db, row["opportunity_id"], "followup", row["contact_id"], row["observation_id"], None,
+                )
+            except OutreachProblem:
+                continue
+            db.execute("INSERT INTO worker_followups(task_id, draft_id) VALUES (?, ?)", (row["id"], draft))
 
-    with store.connect() as db:
         due = db.execute("""
             SELECT COUNT(*) FROM crm_tasks t JOIN opportunities o ON o.id = t.opportunity_id
             WHERE t.completed_at IS NULL AND t.due_on <= ? AND o.stage NOT IN ('won','lost')

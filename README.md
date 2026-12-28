@@ -52,7 +52,9 @@ Pour une base Turso vide, le script `python -m scripts.migrate_turso data/market
 
 L’envoi par Gmail sur Vercel nécessite un client OAuth Web avec le retour HTTPS de l’URL de production. Fournissez son JSON dans `MARKETING_GOOGLE_CLIENT_JSON` et une clé Fernet dans `MARKETING_GMAIL_KEY`. Connectez ensuite Gmail depuis **Connexions des canaux**. L’approbation du brouillon exact et la confirmation avant chaque envoi s’appliquent dans les deux environnements.
 
-Les analyses de dépôts du PC s’exécutent sous Windows. Un service invité séparé avec la même base et une origine HTTPS dans `MARKETING_GUEST_BASE_URL` permet de publier les démos sans exposer l’administration privée.
+Les analyses de dépôts du PC s’exécutent sous Windows. Le projet Vercel invité utilise `vercel.guest.json`, la même base Turso et `MARKETING_VERCEL_ROLE=guest`. Il n’a besoin ni du secret des formulaires administratifs ni des identifiants Gmail. Configurez son origine HTTPS dans `MARKETING_GUEST_BASE_URL` sur le projet privé pour générer les liens. Pour un lien créé sur l’ancien service, utilisez **Renouveler le lien** dans la fiche de démo après vérification des sessions existantes.
+
+La tâche privée Vercel **preparer-relances** parcourt la base Turso toutes les quinze minutes. Elle traite les échéances et prépare des brouillons dans la file de validation. Consultez l’historique de la tâche dans **Observability → Schedules** et l’heure du dernier passage dans **Connexions des canaux**.
 
 ## Profils, sources et prospects
 

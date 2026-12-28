@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
 from marketing.app import create_app
+from marketing.demo_guest import create_guest
 from marketing.turso_storage import TursoStorage
 
 
@@ -18,8 +19,12 @@ def vercel_app():
         value for name in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL")
         if (value := os.environ.get(name)) and re.fullmatch(r"[a-zA-Z0-9.-]+", value)
     )
-    if url and token and hosts and len(csrf) >= 32:
-        return create_app(store=TursoStorage(url, token), allowed_hosts=hosts, csrf_secret=csrf)
+    service = os.environ.get("MARKETING_VERCEL_ROLE", "admin")
+    if url and token and hosts:
+        if service == "guest":
+            return create_guest(store=TursoStorage(url, token), allowed_hosts=hosts, base_url=f"https://{hosts[0]}")
+        if service == "admin" and len(csrf) >= 32:
+            return create_app(store=TursoStorage(url, token), allowed_hosts=hosts, csrf_secret=csrf)
 
     unconfigured = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 

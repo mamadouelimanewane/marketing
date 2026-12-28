@@ -1,0 +1,33 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import app
+from marketing.storage import Storage
+
+
+class CloudGuestTests(unittest.TestCase):
+    def test_public_guest_routes_remain_separate_from_admin(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        store = Storage(root / "demo.db")
+        store.initialize()
+        settings = {
+            "MARKETING_VERCEL_ROLE": "guest",
+            "MARKETING_CSRF_SECRET": "fake-secret" * 4,
+            "TURSO_DATABASE_URL": "libsql://torodo-test.turso.io",
+            "TURSO_AUTH_TOKEN": "test-token",
+            "VERCEL_URL": "guest-build.test",
+            "VERCEL_PROJECT_PRODUCTION_URL": "guest.test",
+        }
+        with patch.dict("os.environ", settings), patch.object(app, "TursoStorage", return_value=store):
+            guest = app.vercel_app()
+        with TestClient(guest, base_url="https://guest.test") as client:
+            self.assertIn("Accéder à la démonstration", client.get("/open").text)
+            for path in ("/crm", "/contacts", "/integrations", "/integrations/gmail/send"):
+                self.assertEqual(client.get(path).status_code, 404)
+            response = client.post("/open", data={"token": "A" * 43})
+            self.assertEqual(response.status_code, 404)
+            self.assertEqual(client.get("/open", headers={"Host": "other.test"}).status_code, 400)

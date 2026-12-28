@@ -1,4 +1,11 @@
 {
   "framework": "fastapi",
-  "regions": ["dub1"]
+  "regions": ["dub1"],
+  "schedules": {
+    "torodo-relances": {
+      "root": ".",
+      "runtime": "python",
+      "entrypoint": "schedules"
+    }
+  }
 }

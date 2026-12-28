@@ -328,28 +328,32 @@ class OutreachStorage:
     def generate(self, opportunity_id, kind, contact_id, observation_id, capability_id):
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            context = require_context(db, opportunity_id)
-            observation, capacity, previous = validated_context(db, context, kind, contact_id, observation_id, capability_id)
-            subject, body = compose_message(context, observation, capacity, kind,
-                                            previous["sent_at"][:10] if previous else None)
-            existing = db.execute("""
-                SELECT d.id FROM outreach_drafts d JOIN outreach_versions v ON v.id = (
-                    SELECT MAX(id) FROM outreach_versions WHERE draft_id = d.id
-                )
-                WHERE d.opportunity_id = ? AND d.kind = ? AND v.contact_id IS ?
-                    AND v.observation_id = ? AND v.capability_id IS ? AND v.capability_claim = ?
-                    AND v.subject = ? AND v.body = ?
-                    AND NOT EXISTS (SELECT 1 FROM outreach_sends WHERE draft_id = d.id)
-                ORDER BY d.id DESC LIMIT 1
-            """, (opportunity_id, kind, contact_id, observation_id, capability_id,
-                  capacity["claim"] if capacity else "", subject, body)).fetchone()
-            if existing:
-                return existing["id"]
-            draft_id = db.execute("INSERT INTO outreach_drafts(opportunity_id, kind) VALUES (?, ?)",
-                                  (opportunity_id, kind)).lastrowid
-            add_version(db, draft_id, 1, contact_id, observation_id, capacity, subject, body)
-            activity(db, opportunity_id, "Brouillon préparé", KINDS[kind])
-            return draft_id
+            return self.generate_in_transaction(db, opportunity_id, kind, contact_id, observation_id, capability_id)
+
+    @staticmethod
+    def generate_in_transaction(db, opportunity_id, kind, contact_id, observation_id, capability_id):
+        context = require_context(db, opportunity_id)
+        observation, capacity, previous = validated_context(db, context, kind, contact_id, observation_id, capability_id)
+        subject, body = compose_message(context, observation, capacity, kind,
+                                        previous["sent_at"][:10] if previous else None)
+        existing = db.execute("""
+            SELECT d.id FROM outreach_drafts d JOIN outreach_versions v ON v.id = (
+                SELECT MAX(id) FROM outreach_versions WHERE draft_id = d.id
+            )
+            WHERE d.opportunity_id = ? AND d.kind = ? AND v.contact_id IS ?
+                AND v.observation_id = ? AND v.capability_id IS ? AND v.capability_claim = ?
+                AND v.subject = ? AND v.body = ?
+                AND NOT EXISTS (SELECT 1 FROM outreach_sends WHERE draft_id = d.id)
+            ORDER BY d.id DESC LIMIT 1
+        """, (opportunity_id, kind, contact_id, observation_id, capability_id,
+              capacity["claim"] if capacity else "", subject, body)).fetchone()
+        if existing:
+            return existing["id"]
+        draft_id = db.execute("INSERT INTO outreach_drafts(opportunity_id, kind) VALUES (?, ?)",
+                              (opportunity_id, kind)).lastrowid
+        add_version(db, draft_id, 1, contact_id, observation_id, capacity, subject, body)
+        activity(db, opportunity_id, "Brouillon préparé", KINDS[kind])
+        return draft_id
 
     def edit(self, opportunity_id, draft_id, expected, contact_id, observation_id, capability_id, subject, body):
         with self.store.connect() as db:

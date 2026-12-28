@@ -30,12 +30,13 @@ def session_proof(session):
     return hmac.digest(session.encode("ascii"), b"marketing-demo-step", "sha256").hex()
 
 
-def create_guest(database: Path | None = None):
-    store = DemoStorage(Storage(database or Path(os.environ.get("MARKETING_DB", HERE.parent / "data" / "marketing.db"))))
-    _, host, secure, _ = guest_origin()
+def create_guest(database: Path | None = None, *, store=None, allowed_hosts=None, base_url=None):
+    storage = store or Storage(database or Path(os.environ.get("MARKETING_DB", HERE.parent / "data" / "marketing.db")))
+    demos = DemoStorage(storage)
+    _, host, secure, _ = guest_origin(base_url)
     template = Jinja2Templates(directory=str(HERE / "templates"))
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list({host, "127.0.0.1", "localhost"}))
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or (host, "127.0.0.1", "localhost"))
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     def show(request, name, context=None, status=200):
@@ -52,7 +53,7 @@ def create_guest(database: Path | None = None):
 
     @app.post("/open")
     def redeem(request: Request, token: str = Form()):
-        result = store.redeem(token.strip())
+        result = demos.redeem(token.strip())
         if result is None:
             return blocked(request)
         public_id, session, duration = result
@@ -64,7 +65,7 @@ def create_guest(database: Path | None = None):
     @app.get("/spaces/{public_id}")
     def visit(request: Request, public_id: str):
         session = request.cookies.get(COOKIE, "")
-        space = store.visit(public_id, session)
+        space = demos.visit(public_id, session)
         if space is None:
             return blocked(request)
         return show(request, "guest_space.html", {
@@ -79,7 +80,7 @@ def create_guest(database: Path | None = None):
                 or not hmac.compare_digest(proof, session_proof(session)) or step not in {1, 2, 3}):
             return blocked(request)
         try:
-            if not store.finish_step(public_id, session, step):
+            if not demos.finish_step(public_id, session, step):
                 return blocked(request)
         except DemoProblem as error:
             return show(request, "guest_open.html", {"error": str(error)}, 409)

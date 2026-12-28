@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 import json
 import os
@@ -64,11 +65,12 @@ class IntegrationTests(unittest.TestCase):
             self.assertIn("Appeldoffres", subject)
             self.assertIn("Source : https://arcop.sn/test", body)
             self.assertEqual(self.dispatch().status_code, 409)
-            tick(self.store)
-            tick(self.store)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                list(workers.map(tick, (self.store, self.store)))
             self.assertIn("Suite à notre message", self.client.get("/campaigns").text)
             with self.store.connect() as db:
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM worker_followups").fetchone()[0], 1)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM outreach_drafts WHERE kind = 'followup'").fetchone()[0], 1)
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM outreach_sends").fetchone()[0], 1)
             provider.assert_called_once()
 
