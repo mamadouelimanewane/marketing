@@ -2,7 +2,7 @@
 {% block title %}{{ prospect.name }} · Prospects{% endblock %}
 {% block content %}
 <a class="back" href="/prospects">← Prospects</a>
-<h1>{{ prospect.name }}</h1>
+<div class="page-heading"><h1>{{ prospect.name }}</h1><a href="/contacts?prospect={{ prospect.id }}">Carnet d’adresses</a></div>
 <p class="page-intro">{{ countries[prospect.country] }}{% if prospect.sector %} · {{ prospect.sector }}{% endif %}
   {% if prospect.registry_id %} · Identifiant {{ prospect.registry_id }}{% endif %}</p>
 {% if prospect.website %}<p><a href="{{ prospect.website }}" target="_blank" rel="noopener noreferrer">Site de l’organisation</a></p>{% endif %}

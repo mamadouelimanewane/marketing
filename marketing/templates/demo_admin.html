@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ demo.title }} · Démonstrations{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ demo.opportunity_id }}/demos">← Démos de l’opportunité</a>
+<h1>{{ demo.title }}</h1>
+<p class="page-intro">{{ demo.product_name }} · {{ demo.prospect_name }}</p>
+<div class="layout">
+  <section class="panel">
+    <h2>Accès et activation</h2>
+    <dl class="details">
+      <dt>Expiration</dt><dd>{{ format_time(demo.expires_at) }}</dd>
+      <dt>Première ouverture</dt><dd>{{ format_time(demo.opened_at) }}</dd>
+      <dt>Première action</dt><dd>{{ format_time(demo.activated_at) }}</dd>
+      <dt>Étapes terminées</dt><dd>{{ demo.progress }}/3</dd>
+      {% if demo.revoked_at %}<dt>Révoqué le</dt><dd>{{ format_time(demo.revoked_at) }}</dd>{% endif %}
+    </dl>
+    {% if invite %}
+      <label for="invite">Lien d’invitation</label><input id="invite" readonly value="{{ invite }}">
+      <p><a href="{{ invite }}" target="_blank" rel="noopener noreferrer">Ouvrir le lien invité</a></p>
+      {% if local %}<p class="help">Cette adresse est accessible depuis cette machine. Un domaine HTTPS est nécessaire pour partager la démo à distance.</p>{% endif %}
+      <p class="help">Copiez le lien maintenant. Un renouvellement remplace le lien et ferme les sessions déjà ouvertes.</p>
+    {% endif %}
+    {% if not demo.revoked_at and not closed %}
+      <form action="/demos/{{ demo.id }}" method="post">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="days">Nouvelle durée en jours</label><input id="days" name="days" type="number" min="1" max="30" value="7" required>
+        <button name="action" value="rotate">Renouveler le lien</button>
+      </form>
+    {% endif %}
+    {% if not demo.revoked_at %}
+      <form action="/demos/{{ demo.id }}" method="post">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <button class="secondary" name="action" value="revoke">Révoquer l’accès</button>
+      </form>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Parcours invité</h2>
+    <p>{{ demo.objective or scenarios[demo.scenario].example }}</p>
+    <ol><li>{{ demo.step_one }}</li><li>{{ demo.step_two }}</li><li>{{ demo.step_three }}</li></ol>
+    <p class="help">L’ouverture et la première action terminée sont consignées séparément dans le CRM.</p>
+  </section>
+</div>
+{% endblock %}

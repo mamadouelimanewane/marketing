@@ -29,12 +29,12 @@
   <h2>Opportunités <span class="tag">{{ records|length }}</span></h2>
   {% if records %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Organisation</th><th>Produit et profil</th><th>Étape</th><th>Score</th><th>Prochaine action</th></tr></thead>
+    <thead><tr><th>Organisation</th><th>Produit et profil</th><th>Étape</th><th>Score</th><th>Démos activées</th><th>Prochaine action</th></tr></thead>
     <tbody>
     {% for row in records %}
       <tr><td><a href="/crm/{{ row.id }}">{{ row.prospect_name }}</a><br><small>{{ countries[row.country] }}</small></td>
         <td>{{ row.product_name }}<br><small>{{ row.profile_name }}</small></td>
-        <td>{{ stages[row.stage] }}</td><td>{{ row.score }}/100</td>
+        <td>{{ stages[row.stage] }}</td><td>{{ row.score }}/100</td><td><a href="/crm/{{ row.id }}/demos">{{ row.demos_activated }}</a></td>
         <td>{% if row.stage in closed %}Clôturée{% elif row.next_title %}
             {{ row.next_title }}<br><small>{{ row.next_due }} · {{ task_types[row.next_kind] }}</small>
           {% else %}<a href="/crm/{{ row.id }}#actions">À planifier</a>{% endif %}

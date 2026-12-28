@@ -5,6 +5,8 @@ APP_SOURCE = "marchepublic"
 COUNTRIES = {
     "SN": "Sénégal", "BJ": "Bénin", "BF": "Burkina Faso", "CI": "Côte d’Ivoire",
     "TG": "Togo", "ML": "Mali", "NE": "Niger", "GW": "Guinée-Bissau",
+    "CV": "Cabo Verde", "GM": "Gambie", "GH": "Ghana", "GN": "Guinée", "LR": "Liberia",
+    "MR": "Mauritanie", "NG": "Nigeria", "SL": "Sierra Leone",
 }
 CATEGORIES = {
     "internal": "Référentiel Appeldoffres", "procurement": "Marchés publics",
@@ -98,6 +100,15 @@ SOURCES = (
     ("sn-asepex", "ASEPEX · Filières exportatrices", "SN", "event",
      "https://www.asepex.sn/", "", "reference",
      "Repérer les programmes, filières et événements. Vérifier l’organisation sur son site ou une publication autorisée."),
+    ("sn-ancar", "ANCAR Sénégal · Conseil agricole et rural", "SN", "directory",
+     "https://ancar.gouv.sn/", "https://ancar.gouv.sn/about/", "reference",
+     "Repérer des filières, des programmes et des relais agricoles. Vérifier les organisations et les données auprès de la source d’origine."),
+    ("ci-anader", "ANADER Côte d’Ivoire · Appui au développement rural", "CI", "directory",
+     "https://www.mesrs-vist.ci/detail_structure.php?id=2", "", "reference",
+     "Repérer un partenaire institutionnel ou des acteurs agricoles. Vérifier le rôle et la localisation en entretien."),
+    ("sn-ansd", "ANSD Sénégal · Recensement RGPH-5", "SN", "directory",
+     "https://www.ansd.sn/rapports/rgph-5-2023", "", "reference",
+     "Consulter les statistiques agrégées par zone pour vérifier le segment. Ne pas en déduire l’âge ou le revenu d’une personne."),
 )
 
 # Clé, titre, priorité, organisations, utilisateur, décideur, signal, question, sources.

@@ -1,0 +1,13 @@
+{% if demos %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Démo</th><th>Produit et prospect</th><th>Accès</th><th>Activation</th></tr></thead>
+  <tbody>
+  {% for item in demos %}
+    <tr><td><a href="/demos/{{ item.id }}">{{ item.title }}</a></td>
+      <td>{{ item.product_name }}<br><small>{{ item.prospect_name }}</small></td>
+      <td>{% if item.revoked_at %}Révoqué{% elif item.expires_at <= now %}Expiré{% else %}Jusqu’au {{ format_time(item.expires_at) }}{% endif %}</td>
+      <td>{% if item.activated_at %}Activée · {{ item.progress }}/3{% elif item.opened_at %}Ouverte{% else %}En attente{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="muted">Aucune démo préparée.</p>{% endif %}

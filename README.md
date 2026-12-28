@@ -1,6 +1,6 @@
 # Direction commerciale IA
 
-Poste de travail commercial de Mamadou pour son portefeuille de logiciels. Le pilote au Sénégal couvre le catalogue vérifiable, les profils clients, les sources, l’import d’organisations, la qualification, le pipeline et les brouillons de courriel.
+Poste de travail commercial de Mamadou pour son portefeuille de logiciels. Le pilote couvre le catalogue vérifiable, les plans marketing, les prospects, le CRM, les brouillons de courriel et les démonstrations guidées.
 
 ## Démarrage sous Windows
 
@@ -13,7 +13,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn marketing.app:app --host 127.0.0.1 --port 8765
 ~~~
 
-Ouvrez [le portefeuille local](http://127.0.0.1:8765). La base SQLite est créée au premier démarrage dans le dossier data, ignoré par Git. Cette version est destinée à une session personnelle sur la machine locale. L'hébergement public et les comptes utilisateurs sont hors de ce lot.
+Ouvrez [le portefeuille local](http://127.0.0.1:8765). La base SQLite est créée au premier démarrage dans le dossier data, ignoré par Git. Gardez le serveur administrateur sur l’interface locale.
+
+Pour les invitations de démo, lancez le service invité dans un deuxième terminal, depuis le même dossier.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m uvicorn marketing.demo_guest:app --host 127.0.0.1 --port 8766
+~~~
+
+Les deux processus utilisent la même base locale. Pour des invitations distantes, publiez uniquement le service invité derrière un domaine HTTPS et donnez aux deux processus la même origine dans la variable MARKETING_GUEST_BASE_URL. Ils doivent continuer à partager la même base. Les invitations par défaut restent locales.
 
 ## Vérifier une capacité
 
@@ -59,6 +67,22 @@ Les hypothèses d’entretien sont conservées hors du score. Les relances sont 
 
 Le registre de contact documente la permission. Il ne déduit aucun consentement à partir d’une adresse publique ou d’une observation de marché. [Loi sénégalaise n° 2008-12, art. 47](https://www.wipo.int/wipolex/fr/legislation/details/6229) · [Loi n° 2008-08, art. 16](https://www.vie-publique.sn/documents/8429/loi-n-2008-08-du-25-janvier-2008-sur-les-transactions-electroniques-au-senegal)
 
+## Générer un plan pour un produit ou un nouveau marché
+
+Créez une fiche produit, choisissez explicitement les fichiers du dépôt à examiner, puis validez ce que les preuves établissent. Le menu **Plan marketing** accepte également un contexte de départ saisi à la main. Il propose un secteur à corriger, un segment, des sources, une approche territoriale et des textes par canal. Par exemple, une application agricole à Thiès utilise des pistes de terrain différentes d’un lancement à Abidjan ou d’un plan régional.
+
+L’âge et le budget sont des hypothèses agrégées. Le pays, la ville ou le quartier servent à concevoir le pilote. Les plans B2B peuvent créer un profil client réutilisable dans le CRM. Les plans grand public restent des campagnes à relire, avec un parcours entrant à organiser. Seules les capacités déjà approuvées sont reprises comme capacités vérifiées.
+
+## Préparer une démo et mesurer l’activation
+
+Depuis une opportunité, créez une démonstration guidée avec un scénario, un texte public et trois actions. Chaque espace conserve son propre jeu fictif et sa progression. Le titre, l’objectif et les actions peuvent être personnalisés sans utiliser d’informations internes ou de données réelles.
+
+Copiez l’invitation à sa création. Le serveur invité valide sa date d’expiration et son état à chaque action. Révoquer ou renouveler le lien ferme aussi les sessions existantes. Une ouverture est comptée après accès avec une invitation valide. L’activation correspond à la première étape terminée et apparaît dans le pipeline et l’historique CRM. Une démo est une simulation guidée et ne lance pas le dépôt du produit.
+
+## Carnet d’adresses et canaux
+
+Le carnet regroupe les courriels, numéros et contacts WhatsApp par organisation, avec leur provenance. Enregistrer une coordonnée ne crée aucune permission. Le statut de chaque adresse et les produits autorisés s’affichent avec les préférences gérées depuis les brouillons. Les identités expéditrices sont configurables sans stocker de mot de passe ou de jeton fournisseur.
+
 ## Vérification
 
 ~~~powershell
@@ -68,4 +92,5 @@ Le registre de contact documente la permission. Il ne déduit aucun consentement
 
 ## Suite du pilote
 
-1. Démonstrations isolées et temporaires, activation et mesure de la conversion.
+1. Service invité sur domaine HTTPS et observation des conversions après les démos.
+2. Connexions fournisseur autorisées et tâches récurrentes sur un environnement disponible en continu.

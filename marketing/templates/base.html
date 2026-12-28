@@ -11,7 +11,7 @@
     <div class="wrap masthead">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span> Direction commerciale IA</a>
       <nav class="primary-nav" aria-label="Navigation principale">
-        {% for href, label in [('/', 'Portefeuille'), ('/launches', 'Lancements'), ('/profiles', 'Profils clients'), ('/sources', 'Sources'), ('/prospects', 'Prospects'), ('/crm', 'Pipeline'), ('/campaigns', 'Brouillons')] %}
+        {% for href, label in [('/', 'Portefeuille'), ('/launches', 'Lancements'), ('/profiles', 'Profils clients'), ('/sources', 'Sources'), ('/prospects', 'Prospects'), ('/crm', 'Pipeline'), ('/campaigns', 'Brouillons'), ('/demos', 'Démos'), ('/contacts', 'Contacts')] %}
           {% set active = request.url.path == href or (href != '/' and request.url.path.startswith(href + '/')) or (href == '/' and request.url.path.startswith('/products/')) %}
           <a class="nav-link" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}

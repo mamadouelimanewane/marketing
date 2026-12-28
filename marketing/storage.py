@@ -3,8 +3,11 @@ from pathlib import Path
 import sqlite3
 
 from .crm_storage import SCHEMA as CRM_SCHEMA
+from .demo_storage import SCHEMA as DEMO_SCHEMA
+from .directory import SCHEMA as DIRECTORY_SCHEMA
 from .outreach_storage import SCHEMA as OUTREACH_SCHEMA
 from .prospect_storage import initialize_prospecting
+from .strategy import SCHEMA as STRATEGY_SCHEMA
 
 
 SCHEMA = """
@@ -76,7 +79,10 @@ class Storage:
             """)
             initialize_prospecting(db)
             db.executescript(CRM_SCHEMA)
+            db.executescript(DEMO_SCHEMA)
+            db.executescript(STRATEGY_SCHEMA)
             db.executescript(OUTREACH_SCHEMA)
+            db.executescript(DIRECTORY_SCHEMA)
 
     def catalogue(self):
         with self.connect() as db:

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invitation à une démonstration</title><link rel="stylesheet" href="/static/app.css">
+  <script src="/static/redeem-demo.js" defer></script>
+</head><body><main class="wrap guest">
+  <section class="panel">
+    <h1>Accéder à la démonstration</h1>
+    {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+    <form id="invite-form" action="/open" method="post">
+      <label for="invite-code">Code d’invitation</label>
+      <input type="password" id="invite-code" name="token" maxlength="43" autocomplete="off" required>
+      <button>Ouvrir la démonstration</button>
+    </form>
+  </section>
+</main></body></html>

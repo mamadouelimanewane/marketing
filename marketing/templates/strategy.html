@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Plan marketing · {{ product.name }}{% endblock %}
+{% block content %}
+<a class="back" href="/products/{{ product.id }}">← Fiche produit</a>
+<h1>Plan marketing · {{ product.name }}</h1>
+<div class="layout detail">
+  <section class="panel">
+    <h2>Paramètres du lancement</h2>
+    <form action="/products/{{ product.id }}/strategy" method="post">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <div class="form-grid">
+        <div><label for="sector">Activité</label><select id="sector" name="sector">
+          <option value="auto">Déduire de la fiche et du contexte</option>
+          {% for code, value in sectors.items() %}<option value="{{ code }}"{% if settings.sector == code %} selected{% endif %}>{{ value[0] }}</option>{% endfor %}
+        </select></div>
+        <div><label for="audience">Type de clientèle</label><select id="audience" name="audience">
+          <option value="b2b"{% if settings.audience == "b2b" %} selected{% endif %}>Organisations</option>
+          <option value="b2c"{% if settings.audience == "b2c" %} selected{% endif %}>Grand public adulte</option>
+        </select></div>
+        <div><label for="scope">Échelle</label><select id="scope" name="scope">
+          {% for key, label in scopes.items() %}<option value="{{ key }}"{% if settings.scope == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+        <div><label for="country">Pays ou marché pilote</label><select id="country" name="country">
+          {% for code, label in countries.items() %}<option value="{{ code }}"{% if settings.country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <label for="area">Ville ou quartier, pour un lancement local</label><input id="area" name="area" maxlength="80" value="{{ settings.area }}">
+      <label for="segment">Segment à tester, facultatif</label><input id="segment" name="segment" maxlength="115" value="{{ settings.segment|default('') }}">
+      <label for="brief">Activité du produit ou contexte du lancement</label><textarea id="brief" name="brief" rows="3" maxlength="700">{{ settings.brief|default('') }}</textarea>
+      <div class="form-grid">
+        <div><label for="age">Tranche d’âge agrégée</label><select id="age" name="age">
+          {% for code, label in ages.items() %}<option value="{{ code }}"{% if settings.age == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+        <div><label for="budget">Hypothèse de budget</label><select id="budget" name="budget">
+          {% for code, label in budgets.items() %}<option value="{{ code }}"{% if settings.budget == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <fieldset><legend>Canaux envisagés</legend><div class="check-list">
+        {% for key, label in channels.items() %}<label><input type="checkbox" name="channels" value="{{ key }}"{% if key in settings.channels %} checked{% endif %}>{{ label }}</label>{% endfor %}
+      </div></fieldset>
+      <details><summary>Ajouter des sources du registre</summary><div class="check-list">
+        {% for source in sources %}<label><input type="checkbox" name="sources" value="{{ source.slug }}"{% if source.slug in settings.sources %} checked{% endif %}>{{ source.name }}</label>{% endfor %}
+      </div></details>
+      <button>Générer le plan marketing</button>
+    </form>
+  </section>
+  <div class="stack">
+    {% if plan %}
+    <section class="panel" id="plan">
+      <h2>{{ plan.sector }} · {{ plan.territory }}</h2>
+      <p class="muted">Cible, budget et âge sont des hypothèses de marché à vérifier.</p>
+      <dl class="details">
+        <dt>Segment proposé</dt><dd>{{ plan.audience }}</dd>
+        <dt>Utilisateur</dt><dd>{{ plan.user }}</dd>
+        <dt>Décideur</dt><dd>{{ plan.buyer }}</dd>
+        <dt>Approche locale</dt><dd>{{ plan.geography }}</dd>
+        <dt>Budget</dt><dd>{{ plan.angle }}</dd>
+        <dt>Test d’audience</dt><dd>{{ plan.age_focus }}</dd>
+        <dt>Question de découverte</dt><dd>{{ plan.question }}</dd>
+        <dt>Scénario démo</dt><dd>{{ plan.demo }}</dd>
+        <dt>Adaptation à tester</dt><dd>{{ plan.adaptation }}</dd>
+      </dl>
+      <h3>Capacités approuvées à la préparation</h3>
+      {% if plan.claims %}<ul>{% for proof in plan.claims %}<li>{{ proof.claim }} · {{ proof.path }}, ligne {{ proof.line }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">La campagne propose un échange exploratoire. <a href="/products/{{ product.id }}#analyse">Valider des preuves produit</a></p>{% endif %}
+      <h3>Sources à consulter</h3>
+      {% if plan.sources %}<ul>{% for source in plan.sources %}<li><a href="/sources#source-{{ source.slug }}">{{ source.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="muted"><a href="/sources">Ajouter une source pour ce marché</a></p>{% endif %}
+      <h3>Indicateurs du pilote</h3><ul>{% for measure in plan.measures %}<li>{{ measure }}</li>{% endfor %}</ul>
+      {% if row.profile_id %}<a href="/profiles?product={{ product.id }}#profil-{{ row.profile_id }}">Ouvrir le profil créé</a>
+      {% elif settings.audience == "b2b" %}
+      <form method="post" action="/products/{{ product.id }}/strategy/{{ row.id }}/profile">
+        <input type="hidden" name="token" value="{{ csrf }}"><button>Créer le profil client dans le CRM</button>
+      </form>
+      {% endif %}
+    </section>
+    <section class="panel">
+      <h2>Supports à relire</h2>
+      {% for sample in plan.samples %}<h3>{{ sample.channel }}</h3><pre class="draft-body">{{ sample.text }}</pre>{% endfor %}
+      <p class="help">Pour un destinataire précis, préparez et validez le courriel depuis son opportunité CRM.</p>
+    </section>
+    {% endif %}
+    <section class="panel">
+      <h2>Plans enregistrés</h2>
+      {% if plans %}<ul>{% for item in plans %}<li><a href="/products/{{ product.id }}/strategy?plan={{ item.id }}#plan">{{ item.territory }} · plan {{ item.id }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="muted">Aucun plan généré pour ce produit.</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

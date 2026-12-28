@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Démos · {{ context.product_name }}{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ context.id }}">← Opportunité</a>
+<h1>Démos de l’opportunité</h1>
+<p class="page-intro">{{ context.product_name }} · {{ context.prospect_name }}</p>
+<div class="layout detail">
+  <section class="panel">
+    <h2>Préparer un espace de démonstration</h2>
+    {% if not closed %}
+    <form method="post" action="/crm/{{ context.id }}/demos">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="scenario">Données fictives</label><select id="scenario" name="scenario">
+        {% for key, item in scenarios.items() %}<option value="{{ key }}">{{ item.title }}</option>{% endfor %}
+      </select>
+      <label for="title">Titre personnalisé, facultatif</label><input id="title" name="title" maxlength="120">
+      <label for="objective">Objectif à afficher au prospect, facultatif</label>
+      <textarea id="objective" name="objective" rows="2" maxlength="450" aria-describedby="demo-help"></textarea>
+      <p class="help" id="demo-help">Utilisez des exemples fictifs dans le titre, l’objectif et les étapes.</p>
+      <label for="days">Validité en jours</label><input type="number" id="days" name="days" min="1" max="30" value="7" required>
+      <details>
+        <summary>Personnaliser les trois étapes</summary>
+        {% for field, label in [('step_one','Étape 1'), ('step_two','Étape 2'), ('step_three','Étape 3')] %}
+          <label for="{{ field }}">{{ label }}</label><input id="{{ field }}" name="{{ field }}" maxlength="100">
+        {% endfor %}
+      </details>
+      <button>Créer la démo et son lien</button>
+    </form>
+    {% else %}<p class="muted">L’opportunité est clôturée.</p>{% endif %}
+  </section>
+  <section class="panel"><h2>Historique des démos</h2>{% include "demo_table.html" %}</section>
+</div>
+{% endblock %}

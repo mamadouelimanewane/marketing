@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Carnet d’adresses · Direction commerciale IA{% endblock %}
+{% block content %}
+<h1>Carnet d’adresses</h1>
+<div class="layout detail">
+  <section class="panel">
+    <h2>Coordonnées des organisations</h2>
+    {% if contacts %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Organisation</th><th>Coordonnée</th><th>Autorisation</th></tr></thead>
+      <tbody>{% for row in contacts %}
+        <tr><td><a href="/prospects/{{ row.prospect_id }}">{{ row.name }}</a></td>
+          <td>{{ channels[row.channel] }} · {{ row.address }}{% if row.source_note %}<br><small>{{ row.source_note }}</small>{% endif %}</td>
+          <td>{% if row.opposed_at %}Opposition{% elif row.authorized_products %}{{ row.authorized_products }}{% else %}À documenter{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted">Ajoutez une coordonnée professionnelle pour une organisation du CRM.</p>{% endif %}
+  </section>
+  <div class="stack">
+    <section class="panel">
+      <h2>Ajouter une coordonnée</h2>
+      <form method="post" action="/contacts">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="prospect">Organisation</label><select id="prospect" name="prospect_id" required>
+          <option value="">Choisir une organisation</option>
+          {% for row in prospects %}<option value="{{ row.id }}"{% if row.id == selected %} selected{% endif %}>{{ row.name }} · {{ row.country }}</option>{% endfor %}
+        </select>
+        <label for="channel">Canal</label><select id="channel" name="channel">
+          {% for code, label in channels.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        </select>
+        <label for="address">Adresse ou numéro international</label><input id="address" name="address" maxlength="254" required>
+        <label for="source-note">Provenance</label><textarea id="source-note" name="source_note" rows="2" maxlength="450" required></textarea>
+        <p class="help">Une coordonnée enregistrée ne vaut pas autorisation de contact.</p>
+        <button>Enregistrer la coordonnée</button>
+      </form>
+    </section>
+    <section class="panel" id="canaux">
+      <h2>Identités d’envoi</h2>
+      <form method="post" action="/contacts/channels">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="sender">Adresse courriel professionnelle</label><input id="sender" type="email" name="sender_email" maxlength="254" value="{{ settings.sender_email if settings else '' }}">
+        <label for="phone">Numéro WhatsApp Business</label><input id="phone" name="whatsapp_phone" maxlength="24" value="{{ settings.whatsapp_phone if settings else '' }}">
+        <p class="help">Ces valeurs identifient les comptes à utiliser avec les fournisseurs. L’export et la validation des courriels restent gérés dans les brouillons.</p>
+        <button>Enregistrer les identités</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

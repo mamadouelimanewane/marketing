@@ -72,7 +72,8 @@ OPPORTUNITIES = """
            e.id AS capability_id, e.claim AS capability_claim, f.path AS capability_path, e.line AS capability_line,
            (e.approved_at IS NOT NULL AND e.claim = q.capacity_claim AND
             f.scan_id = (SELECT MAX(id) FROM scans WHERE product_id = o.product_id)) AS capability_active,
-           t.title AS next_title, t.due_on AS next_due, t.kind AS next_kind
+           t.title AS next_title, t.due_on AS next_due, t.kind AS next_kind,
+           (SELECT COUNT(*) FROM demo_spaces ds WHERE ds.opportunity_id = o.id AND ds.activated_at IS NOT NULL) AS demos_activated
     FROM opportunities o JOIN products p ON p.id = o.product_id
     JOIN prospects a ON a.id = o.prospect_id JOIN client_profiles c ON c.id = o.profile_id
     LEFT JOIN qualifications q ON q.opportunity_id = o.id
