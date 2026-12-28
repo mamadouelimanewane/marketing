@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Aperçu de l’import · Direction commerciale IA{% endblock %}
+{% block content %}
+<a class="back" href="/prospects">← Prospects</a>
+<h1>{{ "Import terminé" if batch.committed_at else "Aperçu de l’import" }}</h1>
+<p class="page-intro">{{ batch.source_name }} · {{ batch.format }}{% if batch.format == "JSON" %} · {{ batch.total }} publication(s) dans le fichier{% endif %}</p>
+<div class="stats import-stats">
+  <div class="stat"><strong>{{ stats.created }}</strong><span>Nouvelles organisations</span></div>
+  <div class="stat"><strong>{{ stats.linked }}</strong><span>Preuves reliées</span></div>
+  <div class="stat"><strong>{{ stats.duplicates }}</strong><span>Preuves déjà connues</span></div>
+  <div class="stat"><strong>{{ stats.ambiguous }}</strong><span>Rapprochements ambigus</span></div>
+  <div class="stat"><strong>{{ batch.rejected_count }}</strong><span>Lignes exclues</span></div>
+</div>
+{% if rows %}
+<section class="panel">
+  <h2>Lignes valides</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Ligne</th><th>Organisation</th><th>Signal et preuve</th><th>Résultat prévu</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td>{{ row.number }}</td><td>{{ row.name }}<br><small>{{ countries[row.country] }}</small></td>
+        <td><a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">{{ signals[row.signal] }}</a></td>
+        <td>{{ row.outcome }}{% if row.conflict is defined %}<br><small>{{ row.conflict }}</small>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% if issues or stats.conflicts %}
+<section class="panel results">
+  <h2>À vérifier</h2>
+  <ul class="issue-list">
+    {% for issue in issues %}<li>{% if issue.number %}Ligne {{ issue.number }} · {% endif %}{{ issue.message }}</li>{% endfor %}
+    {% for conflict in stats.conflicts %}
+      <li>Ligne {{ conflict.number }} · {{ conflict.name }} · {{ conflict.message }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if not batch.committed_at %}
+<form class="inline-links results" method="post" action="/prospects/import/{{ batch.id }}">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  {% if stats.created + stats.linked + stats.duplicates %}
+    <button name="action" value="confirm">Confirmer l’import</button>
+  {% endif %}
+  <button class="secondary" name="action" value="discard">Abandonner l’aperçu</button>
+</form>
+{% else %}
+<p class="results"><a href="/prospects">Voir les organisations</a> · <a href="/prospects/import">Importer un autre fichier</a></p>
+{% endif %}
+{% endblock %}

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .prospect_routes import routes as prospect_routes
 from .scanner import scan, ScanError
 from .storage import Storage
 
@@ -46,6 +47,8 @@ def create_app(database: Path | None = None) -> FastAPI:
     def require_csrf(token):
         if not token.isascii() or not secrets.compare_digest(token, csrf):
             raise HTTPException(403, "Action refusée. Rechargez la page.")
+
+    app.include_router(prospect_routes(store, render, require_csrf))
 
     def product_page(request, product_id, selected_scan=None, error=None, status=200,
                      entered_profile=None, entered_selection=None):

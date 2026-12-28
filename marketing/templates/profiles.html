@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Profils clients · Direction commerciale IA{% endblock %}
+{% block content %}
+<h1>Profils clients</h1>
+{% if profiles %}
+<p class="page-intro">{{ profiles[0].product_name }} · {{ countries[profiles[0].country] }} · Hypothèses à vérifier en entretien.</p>
+<div class="cards">
+{% for profile in profiles %}
+  <article class="panel">
+    <div class="card-heading"><h2>{{ profile.name }}</h2><span class="tag">{{ profile.priority }}</span></div>
+    <p>{{ profile.organizations }}</p>
+    <dl class="details">
+      <dt>Utilisateur pressenti</dt><dd>{{ profile.user_role }}</dd>
+      <dt>Décideur pressenti</dt><dd>{{ profile.decision_role }}</dd>
+      <dt>Signal observable</dt><dd>{{ profile.signal }}</dd>
+      <dt>Question à poser</dt><dd>{{ profile.question }}</dd>
+    </dl>
+    <ul class="source-links" aria-label="Sources associées">
+    {% for slug in profile.sources %}
+      <li><a href="/sources#source-{{ slug }}">{{ sources[slug].name }}</a></li>
+    {% endfor %}
+    </ul>
+  </article>
+{% endfor %}
+</div>
+{% else %}
+<p class="muted">Aucun profil client enregistré.</p>
+{% endif %}
+{% endblock %}

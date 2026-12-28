@@ -2,6 +2,8 @@ from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 
+from .prospect_storage import initialize_prospecting
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
@@ -70,6 +72,7 @@ class Storage:
                 INSERT INTO products(name, markets)
                 SELECT 'Appeldoffres', 'Sénégal' WHERE NOT EXISTS (SELECT 1 FROM products)
             """)
+            initialize_prospecting(db)
 
     def catalogue(self):
         with self.connect() as db:

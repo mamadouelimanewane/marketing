@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Importer des prospects · Direction commerciale IA{% endblock %}
+{% block content %}
+<a class="back" href="/prospects">← Prospects</a>
+<h1>Importer des prospects</h1>
+<div class="layout">
+<section class="panel">
+  <h2>Fichier et provenance</h2>
+  <form method="post" enctype="multipart/form-data" action="/prospects/import">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <label for="import-source">Source du fichier</label>
+    <select id="import-source" name="source_id" required>
+      <option value="">Sélectionner une source</option>
+      {% for source in sources if source.mode == "import" %}
+      <option value="{{ source.id }}"{% if selected_source == source.id %} selected{% endif %}>{{ source.name }}</option>
+      {% endfor %}
+    </select>
+    <label for="file">Fichier CSV ou export public JSON d’Appeldoffres</label>
+    <input id="file" type="file" name="file" accept=".csv,.json,text/csv,application/json" required>
+    <details class="import-options"><summary>Options pour un export JSON Appeldoffres</summary>
+      <div class="filters">
+      <div><label for="snapshot-country">Pays du fichier</label><select id="snapshot-country" name="country">
+        {% for code, name in countries.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+      </select></div>
+      <div><label for="offset">Publications à sauter</label><input id="offset" type="number" name="offset" min="0" max="100000" value="0" required></div>
+      <div><label for="limit">Publications à examiner</label><input id="limit" type="number" name="limit" min="1" max="500" value="100" required></div>
+      </div>
+    </details>
+    <button>Prévisualiser l’import</button>
+  </form>
+</section>
+<aside class="panel">
+  <h2>Préparer un CSV</h2>
+  <p>Une ligne par fait observé. Renseignez l’organisation, le code pays, le lien de preuve, la date, le signal et le fait. Format UTF-8, séparateur point-virgule ou virgule.</p>
+  <p>Les signaux acceptés sont attribution, soumission, inscription et organisation. Un identifiant officiel aide à résoudre les homonymes.</p>
+  <p><a href="/prospects/template.csv">Télécharger le modèle CSV</a></p>
+</aside>
+</div>
+{% endblock %}

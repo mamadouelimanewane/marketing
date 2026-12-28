@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Prospects · Direction commerciale IA{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Prospects</h1><a class="button-link" href="/prospects/import">Importer un fichier</a></div>
+<form class="panel filters" method="get" action="/prospects" aria-label="Filtrer les prospects">
+  <div><label for="q">Organisation</label><input name="q" id="q" value="{{ q }}" maxlength="150"></div>
+  <div><label for="country">Pays</label>
+  <select name="country" id="country"><option value="">Tous</option>
+    {% for code, label in countries.items() %}<option value="{{ code }}"{% if country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></div>
+  <div><label for="source">Source</label>
+  <select name="source" id="source"><option value="0">Toutes</option>
+    {% for source in sources if source.mode == "import" %}<option value="{{ source.id }}"{% if selected_source == source.id %} selected{% endif %}>{{ source.name }}</option>{% endfor %}
+  </select></div>
+  <button>Filtrer</button>
+</form>
+<section class="panel results">
+  <h2>{{ total }} organisation{{ "s" if total != 1 else "" }}</h2>
+  {% if records %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Organisation</th><th>Pays</th><th>Secteur initial</th><th>Preuves</th></tr></thead>
+    <tbody>
+      {% for record in records %}
+      <tr><td><a href="/prospects/{{ record.id }}">{{ record.name }}</a></td>
+        <td>{{ countries[record.country] }}</td><td>{{ record.sector or "—" }}</td><td>{{ record.observations }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Aucune organisation pour ces filtres.</p>
+  {% endif %}
+  {% if page > 1 or page * 50 < total %}
+  <nav class="inline-links pagination" aria-label="Pages de résultats">
+    {% if page > 1 %}<a href="?{{ filters }}&amp;page={{ page - 1 }}">← Précédent</a>{% endif %}
+    <span>Page {{ page }}</span>
+    {% if page * 50 < total %}<a href="?{{ filters }}&amp;page={{ page + 1 }}">Suivant →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

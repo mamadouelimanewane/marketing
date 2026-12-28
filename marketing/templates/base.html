@@ -8,10 +8,15 @@
 </head>
 <body>
   <header class="topbar">
-    <nav class="wrap" aria-label="Navigation principale">
+    <div class="wrap masthead">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span> Direction commerciale IA</a>
-      <a class="nav-link" href="/">Portefeuille</a>
-    </nav>
+      <nav class="primary-nav" aria-label="Navigation principale">
+        {% for href, label in [('/', 'Portefeuille'), ('/profiles', 'Profils clients'), ('/sources', 'Sources'), ('/prospects', 'Prospects')] %}
+          {% set active = request.url.path == href or (href != '/' and request.url.path.startswith(href + '/')) or (href == '/' and request.url.path.startswith('/products/')) %}
+          <a class="nav-link" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
   </header>
   <main class="wrap">
     {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}

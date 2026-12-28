@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ prospect.name }} · Prospects{% endblock %}
+{% block content %}
+<a class="back" href="/prospects">← Prospects</a>
+<h1>{{ prospect.name }}</h1>
+<p class="page-intro">{{ countries[prospect.country] }}{% if prospect.sector %} · {{ prospect.sector }}{% endif %}
+  {% if prospect.registry_id %} · Identifiant {{ prospect.registry_id }}{% endif %}</p>
+{% if prospect.website %}<p><a href="{{ prospect.website }}" target="_blank" rel="noopener noreferrer">Site de l’organisation</a></p>{% endif %}
+<section class="panel">
+  <h2>Provenance et faits observés</h2>
+  {% for item in observations %}
+  <article class="observation">
+    <div class="card-heading"><h3>{{ signals[item.signal] }}</h3><span class="tag">Confiance {{ item.confidence }}</span></div>
+    <p>{{ item.fact }}</p>
+    <dl class="details">
+      <dt>Source inscrite</dt><dd>{{ item.source_name }}</dd>
+      {% if item.upstream %}<dt>Éditeur original indiqué</dt><dd>{{ item.upstream }}</dd>{% endif %}
+      {% if item.reported_name != prospect.name %}<dt>Nom publié</dt><dd>{{ item.reported_name }}</dd>{% endif %}
+      {% if item.reference %}<dt>Référence</dt><dd>{{ item.reference }}</dd>{% endif %}
+      {% if item.publication_year %}<dt>Année de publication</dt><dd>{{ item.publication_year }}</dd>{% endif %}
+      <dt>Date d’observation</dt><dd>{{ item.observed_at }}{% if item.last_seen != item.observed_at %} · Revue le {{ item.last_seen }}{% endif %}</dd>
+    </dl>
+    <p><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">Ouvrir la preuve publiée</a></p>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Sources · Direction commerciale IA{% endblock %}
+{% block content %}
+<h1>Sources de prospection</h1>
+<div class="layout">
+  <div class="stack">
+    <form class="panel filters" method="get" action="/sources" aria-label="Filtrer les sources">
+      <div><label for="country">Pays</label>
+      <select id="country" name="country"><option value="">Tous</option>
+        {% for code, label in countries.items() %}<option value="{{ code }}"{% if country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></div>
+      <div><label for="category">Famille</label>
+      <select id="category" name="category"><option value="">Toutes</option>
+        {% for key, label in categories.items() %}<option value="{{ key }}"{% if category == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></div>
+      <button>Filtrer</button>
+    </form>
+    {% for source in sources %}
+      <article class="panel source-card" id="source-{{ source.slug }}">
+        <div class="card-heading"><h2>{{ source.name }}</h2>
+          <span class="tag">{{ "Import sur justificatif" if source.mode == "import" else "Consultation" }}</span>
+        </div>
+        <p class="muted">{{ countries.get(source.country, "Multizone") }} · {{ categories[source.category] }} · Vérifiée le {{ source.checked_at }}</p>
+        <p>{{ source.usage }}</p>
+        <div class="inline-links">
+          <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a>
+          {% if source.terms_url %}<a href="{{ source.terms_url }}" target="_blank" rel="noopener noreferrer">Conditions ou documentation</a>{% endif %}
+          {% if source.mode == "import" %}<a href="/prospects/import?source={{ source.id }}">Importer des prospects</a>{% endif %}
+        </div>
+      </article>
+    {% else %}
+      <p class="panel muted">Aucune source pour ces filtres.</p>
+    {% endfor %}
+  </div>
+  <section class="panel">
+    <h2>Ajouter une source autorisée</h2>
+    <form method="post" action="/sources">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="source-name">Nom</label><input id="source-name" name="name" maxlength="140" value="{{ entered.name if entered else '' }}" required>
+      <label for="source-country">Pays</label><select id="source-country" name="country" required>
+        <option value="">Choisir un pays</option>
+        {% for code, label in countries.items() %}<option value="{{ code }}"{% if entered and entered.country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <label for="source-url">URL de publication</label><input id="source-url" type="url" name="url" value="{{ entered.url if entered else '' }}" maxlength="2000" required>
+      <label for="usage">Conditions de réutilisation</label><textarea id="usage" name="usage" rows="3" maxlength="600" required>{{ entered.usage if entered else '' }}</textarea>
+      <button>Enregistrer la source</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
