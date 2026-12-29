@@ -41,6 +41,7 @@
       <details><summary>Ajouter des sources du registre</summary><div class="check-list">
         {% for source in sources %}<label><input type="checkbox" name="sources" value="{{ source.slug }}"{% if source.slug in settings.sources %} checked{% endif %}>{{ source.name }}</label>{% endfor %}
       </div></details>
+      <p class="help">Le plan inclut LinkedIn pour la recherche manuelle et propose des annuaires selon le secteur et le pays. <a href="/sources?category=association">Consulter le registre professionnel</a>.</p>
       <button>Générer le plan marketing</button>
     </form>
   </section>

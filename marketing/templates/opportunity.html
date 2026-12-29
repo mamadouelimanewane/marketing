@@ -73,7 +73,7 @@
     </form>
     {% for event in history %}
       <article class="observation results"><h3>{{ event.action }}</h3>
-        <p>{{ event.detail }}</p><small class="muted">{{ event.created_at }} UTC</small>
+        <p>{% for part in history_links(event.detail or '') %}{% if loop.index is even %}<a href="{{ part }}" target="_blank" rel="noopener noreferrer">{{ part }}</a>{% else %}{{ part }}{% endif %}{% endfor %}</p><small class="muted">{{ event.created_at }} UTC</small>
       </article>
     {% endfor %}
   </section>

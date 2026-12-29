@@ -7,23 +7,31 @@
     <form class="panel filters" method="get" action="/sources" aria-label="Filtrer les sources">
       <div><label for="country">Pays</label>
       <select id="country" name="country"><option value="">Tous</option>
+        <option value="regional"{% if country == 'regional' %} selected{% endif %}>Multizone</option>
         {% for code, label in countries.items() %}<option value="{{ code }}"{% if country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></div>
       <div><label for="category">Famille</label>
       <select id="category" name="category"><option value="">Toutes</option>
         {% for key, label in categories.items() %}<option value="{{ key }}"{% if category == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></div>
+      <div><label for="q">Organisation, secteur ou sigle</label><input id="q" name="q" value="{{ q|default('') }}" maxlength="150"></div>
       <button>Filtrer</button>
     </form>
+    {% if imported %}<p class="panel" role="status">{{ imported }} références d’annuaire enregistrées.</p>{% endif %}
     {% for source in sources %}
       <article class="panel source-card" id="source-{{ source.slug }}">
         <div class="card-heading"><h2>{{ source.name }}</h2>
           <span class="tag">{{ "Import sur justificatif" if source.mode == "import" else "Consultation" }}</span>
         </div>
-        <p class="muted">{{ countries.get(source.country, "Multizone") }} · {{ categories[source.category] }} · Vérifiée le {{ source.checked_at }}</p>
+        <p class="muted">{{ countries.get(source.country, "Multizone") }} · {{ categories[source.category] }} · {{ 'Référencée le' if source.category == 'association' else 'Vérifiée le' }} {{ source.checked_at }}</p>
+        {% if source.directory_status %}
+        <p>{{ source.sector }}{% if source.acronym %} · {{ source.acronym }}{% endif %} · Statut indiqué par l’annuaire · {{ source.directory_status }}</p>
+        <p class="muted">Provenance · {{ source.origin }}</p>
+        {% endif %}
         <p>{{ source.usage }}</p>
         <div class="inline-links">
           <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a>
+          {% if source.directory_url and source.directory_url != source.url %}<a href="{{ source.directory_url }}" target="_blank" rel="noopener noreferrer">URL fournie dans l’annuaire</a>{% endif %}
           {% if source.terms_url %}<a href="{{ source.terms_url }}" target="_blank" rel="noopener noreferrer">Conditions ou documentation</a>{% endif %}
           {% if source.mode == "import" %}<a href="/prospects/import?source={{ source.id }}">Importer des prospects</a>{% endif %}
         </div>
@@ -32,6 +40,18 @@
       <p class="panel muted">Aucune source pour ces filtres.</p>
     {% endfor %}
   </div>
+  <div class="stack">
+  <section class="panel">
+    <h2>Importer un annuaire professionnel</h2>
+    <p class="help">Les deux fichiers sont comparés avant l’ajout au registre. Chaque entrée permet de consulter l’organisation et conserve le statut fourni.</p>
+    {% if directory_error %}<p class="error" role="alert">{{ directory_error }}</p>{% endif %}
+    <form method="post" action="/sources/annuaire" enctype="multipart/form-data">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="directory-csv">Annuaire CSV</label><input id="directory-csv" type="file" name="csv_file" accept=".csv" required>
+      <label for="directory-md">Annuaire Markdown</label><input id="directory-md" type="file" name="markdown_file" accept=".md" required>
+      <button>Enregistrer les références</button>
+    </form>
+  </section>
   <section class="panel">
     <h2>Ajouter une source autorisée</h2>
     <form method="post" action="/sources">
@@ -46,5 +66,6 @@
       <button>Enregistrer la source</button>
     </form>
   </section>
+  </div>
 </div>
 {% endblock %}

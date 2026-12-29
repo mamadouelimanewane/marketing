@@ -3,6 +3,17 @@ from uuid import uuid4
 
 from .launch_catalogue import LAUNCHES
 from .source_catalogue import PROFILES, SOURCES, VERIFIED_ON
+from .source_directory import url_key
+
+
+DIRECTORY_SCHEMA = """CREATE TABLE IF NOT EXISTS prospect_source_directory (
+    source_id INTEGER PRIMARY KEY REFERENCES prospect_sources(id),
+    sector TEXT NOT NULL,
+    acronym TEXT NOT NULL,
+    directory_url TEXT NOT NULL,
+    directory_status TEXT NOT NULL,
+    origin TEXT NOT NULL
+)"""
 
 
 SCHEMA = """
@@ -82,6 +93,7 @@ CREATE TABLE IF NOT EXISTS prospect_imports (
 
 def initialize_prospecting(db):
     db.executescript(SCHEMA)
+    db.execute(DIRECTORY_SCHEMA)
     db.executemany("""
         INSERT OR IGNORE INTO prospect_sources(slug, name, country, category, url, terms_url, mode, usage, checked_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -101,13 +113,48 @@ def purge_expired(db):
     """)
 
 
+def list_sources(db):
+    if not db.execute("SELECT 1 FROM sqlite_schema WHERE name = 'prospect_source_directory'").fetchone():
+        return db.execute("""
+            SELECT *, NULL AS sector, NULL AS acronym, NULL AS directory_url,
+                NULL AS directory_status, NULL AS origin FROM prospect_sources ORDER BY id
+        """).fetchall()
+    return db.execute("""
+        SELECT s.*, d.sector, d.acronym, d.directory_url, d.directory_status, d.origin
+        FROM prospect_sources s LEFT JOIN prospect_source_directory d ON d.source_id = s.id
+        ORDER BY s.id
+    """).fetchall()
+
+
 class ProspectStorage:
     def __init__(self, store):
         self.store = store
 
     def sources(self):
         with self.store.connect() as db:
-            return db.execute("SELECT * FROM prospect_sources ORDER BY id").fetchall()
+            return list_sources(db)
+
+    def add_directory(self, entries, origin, today):
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(DIRECTORY_SCHEMA)
+            existing = {url_key(row["url"]): row["id"] for row in db.execute("SELECT id, url FROM prospect_sources").fetchall()}
+            for country, sector, name, acronym, url, status in entries:
+                source_id = existing.get(url_key(url))
+                if source_id is None:
+                    source_id = db.execute("""
+                        INSERT INTO prospect_sources(slug, name, country, category, url, terms_url, mode, usage, checked_at)
+                        VALUES (?, ?, ?, 'association', ?, '', 'reference', ?, ?)
+                    """, ("annuaire-" + uuid4().hex, name, country, url,
+                          "Repérer les organisations et filières. Vérifier la source et les conditions avant toute réutilisation.",
+                          today)).lastrowid
+                db.execute("""
+                    INSERT INTO prospect_source_directory(source_id, sector, acronym, directory_url, directory_status, origin)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(source_id) DO UPDATE SET sector = excluded.sector, acronym = excluded.acronym,
+                        directory_url = excluded.directory_url, directory_status = excluded.directory_status,
+                        origin = excluded.origin
+                """, (source_id, sector, acronym, url, status, origin))
 
     def add_source(self, name, country, url, usage, today):
         with self.store.connect() as db:

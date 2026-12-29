@@ -7,6 +7,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .crm_storage import active_capacities
+from .prospect_storage import list_sources
 from .prospect_import import normalize
 from .source_catalogue import COUNTRIES
 
@@ -54,6 +55,14 @@ SECTORS = {
                 "Organisation du travail métier", "un dossier fictif",
                 "Choisir une opération fréquente et la mesurer sur un parcours court.",
                 ("sn-fidak", "sn-asepex")),
+}
+DIRECTORY_SECTORS = {
+    "agriculture": {"Agriculture"},
+    "procurement": {"BTP", "Architecture", "Ingénierie"},
+    "health": {"Santé"},
+    "accounting": {"Comptabilité"},
+    "commerce": {"Artisanat", "Commerce/Chambre consulaire", "Commerce/Export"},
+    "generic": {"Patronat", "Commerce/Chambre consulaire"},
 }
 CHANNELS = {"web": "Page de présentation", "email": "Courriel autorisé", "facebook": "Facebook",
             "whatsapp": "WhatsApp autorisé", "event": "Événements et partenaires"}
@@ -112,6 +121,11 @@ def generate_plan(product, capacities, settings, sources):
     }[settings["age"]]
     selected = set(settings["sources"])
     selected.update(defaults)
+    selected.add("linkedin")
+    relevant = [item for item in sources if item["country"] in {country, ""}
+                and item["directory_status"] == "vérifié" and item["sector"] in DIRECTORY_SECTORS[sector]]
+    relevant.sort(key=lambda item: (item["country"] != country, item["name"].casefold()))
+    selected.update(item["slug"] for item in relevant[:4])
     if "facebook" in settings["channels"]:
         selected.add("facebook")
     if country == "SN":
@@ -134,7 +148,7 @@ def generate_plan(product, capacities, settings, sources):
         "sector": label, "territory": territory, "audience": audience, "user": user, "buyer": buyer,
         "question": question, "angle": angle, "geography": geography, "age_focus": age_focus, "problem": problem,
         "demo": demo, "adaptation": adaptation, "claims": [dict(item) for item in capacities],
-        "sources": [dict(item) for item in selected],
+        "sources": [{key: item[key] for key in ("slug", "name")} for item in selected],
         "samples": [{"channel": name, "text": samples[key]} for key, name in CHANNELS.items() if key in settings["channels"]],
         "measures": ("Demandes de démo autorisées", "Démos activées", "Retours sur le budget", "Conversions confirmées"),
     }
@@ -146,7 +160,7 @@ def routes(store, render, require_csrf):
     def load(product_id, plan_id=None):
         with store.connect() as db:
             product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
-            sources = db.execute("SELECT * FROM prospect_sources ORDER BY name").fetchall()
+            sources = sorted(list_sources(db), key=lambda item: item["name"].casefold())
             saved = db.execute("SELECT * FROM launch_plans WHERE product_id = ? ORDER BY id DESC", (product_id,)).fetchall()
         if product is None:
             raise HTTPException(404, "Produit introuvable.")

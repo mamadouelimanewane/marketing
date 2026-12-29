@@ -2,6 +2,7 @@
 {% block title %}Profils clients · Direction commerciale IA{% endblock %}
 {% block content %}
 <div class="page-heading"><h1>Profils clients</h1><a class="button-link" href="/profiles/new?product={{ selected_product }}">Ajouter un profil</a></div>
+<p class="help">Sources partagées pour tous les produits · <a href="/sources#source-linkedin">Recherche manuelle sur LinkedIn</a> · <a href="/sources?category=association{% if country %}&amp;country={{ country }}{% endif %}">Annuaires professionnels</a></p>
 <form class="panel filters results" method="get" action="/profiles" aria-label="Filtrer les profils">
   <div><label for="product">Produit</label><select id="product" name="product"><option value="0">Tous</option>
     {% for item in products %}<option value="{{ item.id }}"{% if item.id == selected_product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}

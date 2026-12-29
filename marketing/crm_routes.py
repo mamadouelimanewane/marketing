@@ -17,6 +17,10 @@ def bounded(text, size, required=False):
     return value
 
 
+def history_links(value):
+    return re.split(r"(https?://[A-Za-z0-9][^\s<>\"']*)", value)
+
+
 def due_date(value):
     try:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
@@ -47,7 +51,7 @@ def routes(store, render, require_csrf):
         today = date.today()
         return render(request, "opportunity.html", {
             "record": record, "observations": observations, "capacities": capacities, "tasks": tasks,
-            "history": history, "score": score_factors(record, today), "fit_levels": FIT,
+            "history": history, "history_links": history_links, "score": score_factors(record, today), "fit_levels": FIT,
             "stages": PIPELINE, "task_types": TASK_TYPES, "closed": record["stage"] in CLOSED,
             "signals": SIGNALS, "countries": COUNTRIES, "today": today.isoformat(), "error": error,
         }, 400 if error else 200)

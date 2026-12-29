@@ -12,6 +12,7 @@ from .prospect_import import (CSV_COLUMNS, CSV_LIMIT, SNAPSHOT_LIMIT, ImportProb
                               normalize, parse_csv, parse_snapshot, web_url)
 from .prospect_storage import ProspectStorage
 from .source_catalogue import APP_SOURCE, CATEGORIES, COUNTRIES, SIGNALS
+from .source_directory import read_directory
 
 
 def routes(store, render, require_csrf):
@@ -109,12 +110,32 @@ def routes(store, render, require_csrf):
         product_id = prospects.prepare_launch(key)
         return RedirectResponse(f"/profiles?product={product_id}", status_code=303)
 
-    @router.get("/sources")
-    def sources_page(request: Request, country: str = "", category: str = ""):
+    def sources_page(request, country="", category="", q="", imported=0, directory_error=None):
+        search = normalize(q[:150])
         sources = [source for source in prospects.sources()
-                   if (not country or source["country"] == country)
-                   and (not category or source["category"] == category)]
-        return view(request, "sources.html", {"sources": sources, "country": country, "category": category})
+                   if (not country or source["country"] == ("" if country == "regional" else country))
+                   and (not category or source["category"] == category
+                        or (category == "association" and source["directory_status"]))
+                   and search in normalize(" ".join(source[key] or "" for key in ("name", "sector", "acronym")))]
+        return view(request, "sources.html", {"sources": sources, "country": country, "category": category,
+                    "q": q, "imported": imported, "directory_error": directory_error}, 400 if directory_error else 200)
+
+    @router.get("/sources")
+    def browse_sources(request: Request, country: str = "", category: str = "", q: str = "", imported: int = 0):
+        return sources_page(request, country, category, q, imported)
+
+    @router.post("/sources/annuaire")
+    def add_directory(request: Request, csv_file: UploadFile = File(), markdown_file: UploadFile = File(),
+                      token: str = Form()):
+        require_csrf(token)
+        try:
+            entries = read_directory(csv_file.file, markdown_file.file)
+            names = [(item.filename or "").replace("\\", "/").rsplit("/", 1)[-1][:160]
+                     for item in (csv_file, markdown_file)]
+            prospects.add_directory(entries, " + ".join(names), date.today().isoformat())
+        except ImportProblem as error:
+            return sources_page(request, category="association", directory_error=str(error))
+        return RedirectResponse(f"/sources?category=association&imported={len(entries)}", status_code=303)
 
     @router.post("/sources")
     def add_source(request: Request, name: str = Form(), country: str = Form(default=""),

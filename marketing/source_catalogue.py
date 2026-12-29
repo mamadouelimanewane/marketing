@@ -11,6 +11,7 @@ COUNTRIES = {
 CATEGORIES = {
     "internal": "Référentiel Appeldoffres", "procurement": "Marchés publics",
     "order": "Ordres et chambres professionnelles", "directory": "Annuaires institutionnels",
+    "association": "Syndicats, patronat et associations",
     "network": "Réseaux sociaux", "event": "Événements et filières", "other": "Autres sources",
 }
 SIGNALS = {
