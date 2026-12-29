@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ company.name }} · Base entreprises{% endblock %}
+{% block content %}
+<a class="back" href="/entreprises">← Base entreprises</a>
+<h1>{{ company.name }}</h1>
+<p class="page-intro">{{ countries.get(company.country, "Multizone") }}{% if company.sector %} · {{ company.sector }}{% endif %}</p>
+<section class="panel">
+  <h2>Prospect CRM</h2>
+  {% if company.prospect_id %}
+    <p><a href="/prospects/{{ company.prospect_id }}">{{ company.prospect_name }}</a></p>
+  {% else %}
+    <form method="post" action="/entreprises/{{ company.id }}/prospect">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      {% if not company.country %}
+        <label for="market">Pays du prospect</label><select id="market" name="country" required>
+          <option value="">Choisir le marché</option>
+          {% for code, label in countries.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        </select>
+      {% endif %}
+      <label for="directory-prospect">Fiche prospect à associer</label><select id="directory-prospect" name="prospect_id">
+        <option value="0">Retrouver par nom exact ou créer une fiche</option>
+        {% for prospect in prospects %}<option value="{{ prospect.id }}">{{ prospect.name }}</option>{% endfor %}
+      </select>
+      <button>Associer au CRM</button>
+    </form>
+  {% endif %}
+</section>
+<section class="panel results">
+  <h2>Informations déclarées dans les fichiers</h2>
+  <p class="help">Le fichier indique la disponibilité et la fiabilité des coordonnées. Une autorisation de contact se documente dans Torodo avant tout envoi.</p>
+  {% for row in rows %}
+  <article class="observation">
+    <h3><a href="/sources/fichiers#fichier-{{ row.document_id }}">{{ row.filename }}</a></h3>
+    <p class="muted">{{ row.section }} · Ligne {{ row.line }}</p>
+    <dl class="details">
+      {% if row.sector %}<dt>Secteur déclaré</dt><dd>{{ row.sector }}</dd>{% endif %}
+      {% for key, label in fields.items() if key in row.fields %}
+      {% set value = row.fields[key] %}
+      {% set url = links(value, website=(key == 'site_web')) if key in ('source_contact', 'source_liste', 'site_web') else '' %}
+      <dt>{{ label }}</dt><dd>{% if url %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ value }}</a>{% else %}{{ value }}{% endif %}</dd>
+      {% endfor %}
+    </dl>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
+from .companies import linked_companies
 from .crm_storage import CRMStorage, PIPELINE, TASK_TYPES
 from .launch_catalogue import INVENTORY, LAUNCHES
 from .prospect_import import (CSV_COLUMNS, CSV_LIMIT, SNAPSHOT_LIMIT, ImportProblem, blocked_source,
@@ -242,7 +243,7 @@ def routes(store, render, require_csrf):
         return view(request, "prospect.html", {
             "prospect": prospect, "observations": observations, "profiles": profiles,
             "opportunities": opportunities, "stages": PIPELINE, "task_types": TASK_TYPES,
-            "today": date.today().isoformat(),
+            "today": date.today().isoformat(), "directory_companies": linked_companies(store, prospect_id),
         })
 
     return router

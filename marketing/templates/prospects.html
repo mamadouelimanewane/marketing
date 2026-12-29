@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Prospects · Direction commerciale IA{% endblock %}
 {% block content %}
+<p><a href="/entreprises">Rechercher dans la base entreprises</a></p>
 <div class="page-heading"><h1>Prospects</h1><a class="button-link" href="/prospects/import">Importer un fichier</a></div>
 <form class="panel filters" method="get" action="/prospects" aria-label="Filtrer les prospects">
   <div><label for="q">Organisation</label><input name="q" id="q" value="{{ q }}" maxlength="150"></div>

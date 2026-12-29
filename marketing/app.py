@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .crm_routes import routes as crm_routes
+from .companies import routes as company_routes
 from .demo_routes import routes as demo_routes
 from .directory import routes as directory_routes
 from .integrations import routes as integration_routes
@@ -62,6 +63,7 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
             raise HTTPException(403, "Action refusée. Rechargez la page.")
 
     app.include_router(prospect_routes(store, render, require_csrf))
+    app.include_router(company_routes(store, render, require_csrf))
     app.include_router(source_file_routes(store, render, require_csrf))
     app.include_router(crm_routes(store, render, require_csrf))
     app.include_router(demo_routes(store, render, require_csrf))

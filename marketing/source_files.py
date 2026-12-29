@@ -65,24 +65,28 @@ def parse_index(file):
 def save_index(store, name, digest, entries):
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        for statement in SCHEMA:
-            db.execute(statement)
-        existing = db.execute("SELECT id, entry_count FROM source_files WHERE digest = ?", (digest,)).fetchone()
-        if existing:
-            if existing["entry_count"] != len(entries):
-                raise ImportProblem("Un index différent existe déjà pour ce fichier.")
-            return existing["id"]
-        document_id = db.execute("""
-            INSERT INTO source_files(digest, name, indexed_at, entry_count) VALUES (?, ?, ?, ?)
-        """, (digest, name, date.today().isoformat(), len(entries))).lastrowid
-        for start in range(0, len(entries), 300):
-            batch = json.dumps(entries[start:start + 300], ensure_ascii=False, separators=(",", ":"))
-            db.execute("""
-                INSERT INTO source_file_entries(document_id, section, line, country, name, name_key, sector, sector_key, url)
-                SELECT ?, value ->> 0, value ->> 1, value ->> 2, value ->> 3,
-                    value ->> 4, value ->> 5, value ->> 6, value ->> 7 FROM json_each(?)
-            """, (document_id, batch))
-        return document_id
+        return register_index(db, name, digest, entries)
+
+
+def register_index(db, name, digest, entries):
+    for statement in SCHEMA:
+        db.execute(statement)
+    existing = db.execute("SELECT id, entry_count FROM source_files WHERE digest = ?", (digest,)).fetchone()
+    if existing:
+        if existing["entry_count"] != len(entries):
+            raise ImportProblem("Un index différent existe déjà pour ce fichier.")
+        return existing["id"]
+    document_id = db.execute("""
+        INSERT INTO source_files(digest, name, indexed_at, entry_count) VALUES (?, ?, ?, ?)
+    """, (digest, name, date.today().isoformat(), len(entries))).lastrowid
+    for start in range(0, len(entries), 300):
+        batch = json.dumps(entries[start:start + 300], ensure_ascii=False, separators=(",", ":"))
+        db.execute("""
+            INSERT INTO source_file_entries(document_id, section, line, country, name, name_key, sector, sector_key, url)
+            SELECT ?, value ->> 0, value ->> 1, value ->> 2, value ->> 3,
+                value ->> 4, value ->> 5, value ->> 6, value ->> 7 FROM json_each(?)
+        """, (document_id, batch))
+    return document_id
 
 
 def routes(store, render, require_csrf):

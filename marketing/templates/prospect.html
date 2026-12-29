@@ -6,6 +6,9 @@
 <p class="page-intro">{{ countries[prospect.country] }}{% if prospect.sector %} · {{ prospect.sector }}{% endif %}
   {% if prospect.registry_id %} · Identifiant {{ prospect.registry_id }}{% endif %}</p>
 {% if prospect.website %}<p><a href="{{ prospect.website }}" target="_blank" rel="noopener noreferrer">Site de l’organisation</a></p>{% endif %}
+{% if directory_companies %}
+<p>Informations d’annuaire · {% for company in directory_companies %}<a href="/entreprises/{{ company.id }}">{{ company.name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+{% endif %}
 <section class="panel">
   <h2>Opportunités par produit</h2>
   {% if opportunities %}
