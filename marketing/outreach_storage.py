@@ -130,7 +130,7 @@ def previous_intro(db, opportunity_id, contact_id):
 
 def observation_row(db, context, observation_id):
     return db.execute("""
-        SELECT po.*, ps.name AS source_name FROM prospect_observations po
+        SELECT po.*, ps.name AS source_name, ps.slug AS source_slug FROM prospect_observations po
         JOIN prospect_sources ps ON ps.id = po.source_id
         WHERE po.id = ? AND po.prospect_id = ?
     """, (observation_id, context["prospect_id"])).fetchone()

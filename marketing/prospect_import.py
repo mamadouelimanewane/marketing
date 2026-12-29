@@ -7,7 +7,7 @@ import re
 import unicodedata
 from urllib.parse import urlsplit
 
-from .source_catalogue import COUNTRIES, SIGNALS
+from .source_catalogue import COMPANY_FILE_SOURCE, COUNTRIES, SIGNALS
 
 
 CSV_LIMIT = 1024 * 1024
@@ -59,7 +59,7 @@ def matches_host(host, domain):
 def blocked_source(value, sources):
     _, host = web_url(value, "URL de preuve")
     for source in sources:
-        if source["mode"] != "reference":
+        if source["mode"] != "reference" or source["slug"] == COMPANY_FILE_SOURCE:
             continue
         _, domain = web_url(source["url"], "Source")
         if not matches_host(host, domain):

@@ -60,7 +60,7 @@
       {% if item.publication_year %}<dt>Année de publication</dt><dd>{{ item.publication_year }}</dd>{% endif %}
       <dt>Date d’observation</dt><dd>{{ item.observed_at }}{% if item.last_seen != item.observed_at %} · Revue le {{ item.last_seen }}{% endif %}</dd>
     </dl>
-    <p><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">Ouvrir la preuve publiée</a></p>
+    <p><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ 'Voir la ligne d’annuaire' if item.url.startswith('/') else 'Ouvrir la preuve publiée' }}</a></p>
   </article>
   {% endfor %}
 </section>

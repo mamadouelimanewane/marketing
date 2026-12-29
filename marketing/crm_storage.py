@@ -115,6 +115,24 @@ def record_task(db, opportunity_id, kind, title, due):
         activity(db, opportunity_id, "Action planifiée", f"{TASK_TYPES[kind]} · {title} · {due}")
 
 
+def open_opportunity(db, prospect_id, profile_id):
+    profile = db.execute("""
+        SELECT c.id, c.product_id FROM client_profiles c JOIN prospects p ON p.country = c.country
+        WHERE p.id = ? AND c.id = ?
+    """, (prospect_id, profile_id)).fetchone()
+    if profile is None:
+        raise CRMProblem("Choisissez un profil client compatible avec le pays du prospect.")
+    existing = db.execute("SELECT id FROM opportunities WHERE product_id = ? AND prospect_id = ?",
+                          (profile["product_id"], prospect_id)).fetchone()
+    if existing:
+        return existing["id"], False
+    opportunity_id = db.execute("""
+        INSERT INTO opportunities(product_id, prospect_id, profile_id) VALUES (?, ?, ?)
+    """, (profile["product_id"], prospect_id, profile_id)).lastrowid
+    activity(db, opportunity_id, "Opportunité ouverte", PIPELINE["review"])
+    return opportunity_id, True
+
+
 class CRMStorage:
     def __init__(self, store):
         self.store = store
@@ -135,21 +153,9 @@ class CRMStorage:
     def open(self, prospect_id, profile_id, kind, title, due):
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            profile = db.execute("""
-                SELECT c.id, c.product_id FROM client_profiles c JOIN prospects p ON p.country = c.country
-                WHERE p.id = ? AND c.id = ?
-            """, (prospect_id, profile_id)).fetchone()
-            if profile is None:
-                raise CRMProblem("Choisissez un profil client compatible avec le pays du prospect.")
-            existing = db.execute("SELECT id FROM opportunities WHERE product_id = ? AND prospect_id = ?",
-                                  (profile["product_id"], prospect_id)).fetchone()
-            if existing:
-                return existing["id"]
-            opportunity_id = db.execute("""
-                INSERT INTO opportunities(product_id, prospect_id, profile_id) VALUES (?, ?, ?)
-            """, (profile["product_id"], prospect_id, profile_id)).lastrowid
-            activity(db, opportunity_id, "Opportunité ouverte", PIPELINE["review"])
-            record_task(db, opportunity_id, kind, title, due)
+            opportunity_id, created = open_opportunity(db, prospect_id, profile_id)
+            if created:
+                record_task(db, opportunity_id, kind, title, due)
             return opportunity_id
 
     def board(self, product_id, stage):

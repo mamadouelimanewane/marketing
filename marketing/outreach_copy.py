@@ -3,6 +3,8 @@
 from datetime import date
 import re
 
+from .source_catalogue import COMPANY_FILE_SOURCE
+
 
 KINDS = {"intro": "Premier contact", "followup": "Relance"}
 PERMISSION_TYPES = {"consent": "Consentement préalable", "request": "Échange demandé par le prospect"}
@@ -23,16 +25,14 @@ def compose_message(context, observation, capacity, kind, previous_sent_on=None)
         subject = f"{product} · échange avec {prospect}"
         introduction = f"Je suis Mamadou et je travaille sur {product}."
 
-    year = observation["publication_year"]
-    if year:
-        lead = f"Dans une publication de {year}, j’ai relevé le point suivant au sujet de votre organisation."
+    if observation["source_slug"] == COMPANY_FILE_SOURCE:
+        observed = single_line(observation["fact"])
     else:
-        lead = "La source ci-dessous mentionne le point suivant au sujet de votre organisation."
-    paragraphs = [
-        "Bonjour,", introduction,
-        f"{lead}\n{single_line(observation['fact'])}\n"
-        f"Source : {observation['url']}",
-    ]
+        year = observation["publication_year"]
+        lead = (f"Dans une publication de {year}, j’ai relevé le point suivant au sujet de votre organisation."
+                if year else "La source ci-dessous mentionne le point suivant au sujet de votre organisation.")
+        observed = f"{lead}\n{single_line(observation['fact'])}\nSource : {observation['url']}"
+    paragraphs = ["Bonjour,", introduction, observed]
     if capacity:
         paragraphs.append("Une fonctionnalité que nous pourrions examiner ensemble : "
                           f"{single_line(capacity['claim']).rstrip('.')}.")

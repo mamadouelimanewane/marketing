@@ -4,8 +4,12 @@
 <div class="page-heading"><h1>Base entreprises</h1>
   <div class="inline-links"><a class="button-link secondary" href="/prospects">Voir les prospects</a><a class="button-link" href="#fichiers-origine">Importer un annuaire</a></div>
 </div>
-<p class="page-intro">Filtrez les organisations, consultez leurs coordonnées et ajoutez au CRM celles qui vous intéressent.</p>
+<p class="page-intro">Choisissez un produit, trouvez les entreprises à contacter et préparez un brouillon depuis leur fiche.</p>
 <form class="panel filters directory-filters" method="get" action="/entreprises" aria-label="Filtrer les entreprises">
+  <div><label for="company-product">Produit à présenter</label><select id="company-product" name="product">
+    <option value="0">Choisir un produit</option>
+    {% for item in products %}<option value="{{ item.id }}"{% if item.id == product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select></div>
   <div><label for="q">Organisation</label><input id="q" name="q" value="{{ q }}" maxlength="150"></div>
   <div><label for="sector">Secteur ou activité</label><input id="sector" name="sector" value="{{ sector }}" maxlength="150"></div>
   <div><label for="country">Pays</label><select id="country" name="country">
@@ -18,17 +22,17 @@
 <section class="panel results" aria-label="Résultats">
   <div class="results-toolbar">
     <h2>{{ '{:,}'.format(total).replace(',', ' ') }} organisation{{ 's' if total != 1 else '' }}</h2>
-    {% if q or country or sector %}<a href="/entreprises">Réinitialiser les filtres</a>{% endif %}
+    {% if q or country or sector %}<a href="/entreprises?product={{ product }}">Réinitialiser les filtres</a>{% endif %}
   </div>
   {% if organizations %}
   <div class="table-wrap record-table" role="region" aria-label="Entreprises filtrées" tabindex="0"><table role="table"><thead><tr role="row"><th scope="col">Organisation</th><th scope="col">Pays</th><th scope="col">Secteur</th><th scope="col">Prospect CRM</th></tr></thead>
     <tbody role="rowgroup">{% for company in organizations %}<tr role="row">
-      <td role="cell"><a href="/entreprises/{{ company.id }}">{{ company.name }}</a></td>
-      <td role="cell" data-label="Pays">{{ countries.get(company.country, "Multizone") }}</td><td role="cell" data-label="Secteur">{{ company.sector or "—" }}</td>
+      <td role="cell"><a href="/entreprises/{{ company.id }}?{{ selection }}">{{ company.name }}</a></td>
+      <td role="cell" data-label="Pays">{{ countries.get(company.country, "Multizone") }}</td><td role="cell" data-label="Secteur">{{ company.displayed_sector or "—" }}</td>
       <td role="cell" data-label="Prospect CRM">{% if company.prospect_id %}<a href="/prospects/{{ company.prospect_id }}">Ouvrir</a>{% else %}—{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<div class="empty-state"><p>Aucune organisation pour ces filtres.</p>{% if q or country or sector %}<a href="/entreprises">Effacer les filtres</a>{% endif %}</div>{% endif %}
+  {% else %}<div class="empty-state"><p>Aucune organisation pour ces filtres.</p>{% if q or country or sector %}<a href="/entreprises?product={{ product }}">Effacer les filtres</a>{% endif %}</div>{% endif %}
   {% if page > 1 or more %}<nav aria-label="Pages de résultats" class="inline-links pagination">
     {% if page > 1 %}<a href="?{{ filters }}&amp;page={{ page - 1 }}" rel="prev">← Précédent</a>{% endif %}
     <span>Page {{ page }}</span>

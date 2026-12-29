@@ -2,6 +2,7 @@
 
 VERIFIED_ON = "2026-12-28"
 APP_SOURCE = "marchepublic"
+COMPANY_FILE_SOURCE = "annuaire-entreprises-torodo"
 COUNTRIES = {
     "SN": "Sénégal", "BJ": "Bénin", "BF": "Burkina Faso", "CI": "Côte d’Ivoire",
     "TG": "Togo", "ML": "Mali", "NE": "Niger", "GW": "Guinée-Bissau",
@@ -12,6 +13,7 @@ CATEGORIES = {
     "internal": "Référentiel Appeldoffres", "procurement": "Marchés publics",
     "order": "Ordres et chambres professionnelles", "directory": "Annuaires institutionnels",
     "association": "Syndicats, patronat et associations",
+    "file": "Annuaires importés",
     "network": "Réseaux sociaux", "event": "Événements et filières", "other": "Autres sources",
 }
 SIGNALS = {

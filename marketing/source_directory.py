@@ -16,7 +16,7 @@ DIRECTORY_LIMIT = 256 * 1024
 
 def url_key(value):
     url = urlsplit(value)
-    return (url.hostname.removeprefix("www."), url.path.rstrip("/"), url.query, url.fragment)
+    return ((url.hostname or "").removeprefix("www."), url.path.rstrip("/"), url.query, url.fragment)
 
 
 def read_directory(csv_file, markdown_file):

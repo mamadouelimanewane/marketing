@@ -1,17 +1,20 @@
 """Shared company catalogue. A reported coordinate grants no contact permission."""
 
 import csv
+from datetime import date
 from hashlib import sha256
 import io
 import json
 import re
 from urllib.parse import urlencode, urlsplit
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
 
+from .crm_storage import CLOSED, CRMProblem, active_capacities, open_opportunity
+from .outreach_storage import OutreachProblem, OutreachStorage
 from .prospect_import import ImportProblem, clean, normalize, web_url
-from .source_catalogue import COUNTRIES
+from .source_catalogue import COMPANY_FILE_SOURCE, COUNTRIES
 from .source_files import INDEX_LIMIT, MAX_ENTRIES, PAGE_SIZE, register_index
 
 
@@ -127,13 +130,13 @@ def linked_companies(store, prospect_id):
 
 def company_details(db, company_id):
     company = db.execute("""
-        SELECT c.*, p.name AS prospect_name FROM directory_companies c
+        SELECT c.*, p.name AS prospect_name, p.country AS prospect_country FROM directory_companies c
         LEFT JOIN prospects p ON p.id = c.prospect_id WHERE c.id = ?
     """, (company_id,)).fetchone() if has_directory(db) else None
     if company is None:
         raise HTTPException(404, "Organisation introuvable.")
     published = db.execute("""
-        SELECT r.*, f.name AS filename, e.name, e.sector, e.url FROM directory_company_rows r
+        SELECT r.*, f.name AS filename, f.indexed_at, e.name, e.sector, e.url FROM directory_company_rows r
         JOIN source_files f ON f.id = r.document_id
         JOIN source_file_entries e USING (document_id, section, line)
         WHERE r.company_id = ? ORDER BY r.document_id DESC, r.line
@@ -141,35 +144,134 @@ def company_details(db, company_id):
     return company, [{**dict(row), "fields": json.loads(row["fields"])} for row in published]
 
 
+def catalogue_state(q: str = "", country: str = "", sector: str = "", page: int = 1, product: int = 0):
+    if (country not in {"", "regional", *COUNTRIES} or max(len(q), len(sector)) > 150
+            or not 1 <= page <= 10000 or product < 0):
+        raise HTTPException(400, "Filtre invalide.")
+    return {"q": q.strip(), "country": country, "sector": sector.strip(), "page": page, "product": product}
+
+
+def associate_prospect(db, company, prospect_id, market):
+    if company["prospect_id"]:
+        return company["prospect_id"]
+    if market not in COUNTRIES:
+        raise CRMProblem("Choisissez le pays du prospect.")
+    if prospect_id:
+        if not db.execute("SELECT id FROM prospects WHERE country = ? AND id = ?",
+                          (market, prospect_id)).fetchone():
+            raise CRMProblem("Le prospect doit correspondre au pays de la fiche.")
+    else:
+        exact = db.execute("SELECT id FROM prospects WHERE country = ? AND name_key = ? ORDER BY id LIMIT 2",
+                           (market, company["name_key"])).fetchall()
+        if len(exact) > 1:
+            raise CRMProblem("Plusieurs prospects portent ce nom. Choisissez la fiche correspondante.")
+        prospect_id = exact[0]["id"] if exact else db.execute("""
+            INSERT INTO prospects(country, name, name_key, sector, website, domain, registry_id, registry_key)
+            VALUES (?, ?, ?, ?, '', '', '', '')
+        """, (market, company["name"], company["name_key"], company["sector"])).lastrowid
+    db.execute("UPDATE directory_companies SET prospect_id = ? WHERE id = ?", (prospect_id, company["id"]))
+    return prospect_id
+
+
+def directory_profile(db, product_id, market, profile_id):
+    profile = db.execute("""
+        SELECT id FROM client_profiles WHERE product_id = ? AND country = ? AND (? = 0 OR id = ?)
+        ORDER BY id LIMIT 1
+    """, (product_id, market, profile_id, profile_id)).fetchone()
+    if profile:
+        return profile["id"]
+    if profile_id:
+        raise CRMProblem("Choisissez un profil de ce produit pour le pays du prospect.")
+    return db.execute("""
+        INSERT INTO client_profiles(product_id, slug, country, name, priority, organizations,
+            user_role, decision_role, signal, question, sources)
+        VALUES (?, ?, ?, 'Prise de contact exploratoire', 'Exploratoire', 'Organisations à qualifier',
+            'À identifier', 'À identifier', 'Besoin à vérifier en entretien',
+            'Ce sujet fait-il partie de vos priorités actuellement ?', '[]')
+    """, (product_id, "annuaire-exploratoire-" + market.lower(), market)).lastrowid
+
+
+def directory_observation(db, company, row, prospect_id):
+    if row is None:
+        raise CRMProblem("Aucune ligne d’annuaire ne permet de documenter cette organisation.")
+    db.execute("""
+        INSERT INTO prospect_sources(slug, name, country, category, url, terms_url, mode, usage, checked_at)
+        VALUES (?, 'Base entreprises Torodo', '', 'file', '/sources/fichiers', '', 'reference',
+            'Fichiers importés par le CRM. Les informations déclarées restent à vérifier.', ?)
+        ON CONFLICT(slug) DO NOTHING
+    """, (COMPANY_FILE_SOURCE, date.today().isoformat()))
+    source_id = db.execute("SELECT id FROM prospect_sources WHERE slug = ?", (COMPANY_FILE_SOURCE,)).fetchone()["id"]
+    url = f'/entreprises/{company["id"]}#ligne-{row["document_id"]}-{row["line"]}'
+    fact = "J’ai trouvé votre organisation dans un annuaire professionnel."
+    if row["sector"]:
+        fact = f'L’annuaire consulté répertorie votre organisation dans le secteur « {row["sector"]} ».'
+    db.execute("""
+        INSERT INTO prospect_observations(prospect_id, source_id, url, observed_at, last_seen, signal,
+            fact, confidence, reference, publication_year, upstream, reported_name)
+        VALUES (?, ?, ?, ?, ?, 'inscription', ?, 'faible', ?, '', ?, ?)
+        ON CONFLICT(prospect_id, source_id, url, signal, fact, reference, publication_year) DO NOTHING
+    """, (prospect_id, source_id, url, row["indexed_at"], row["indexed_at"], fact,
+          f'{row["section"]} · Ligne {row["line"]}' if row["section"] else f'Ligne {row["line"]}',
+          row["filename"], row["name"]))
+    return db.execute("""
+        SELECT id FROM prospect_observations
+        WHERE prospect_id = ? AND source_id = ? AND url = ? AND signal = 'inscription' AND fact = ?
+    """, (prospect_id, source_id, url, fact)).fetchone()["id"]
+
+
+def proof_row(rows, sector):
+    sector_key = normalize(sector)
+    matching = next((row for row in rows if sector_key and sector_key in normalize(row["sector"])), None)
+    return matching or next((row for row in rows if row["sector"]), rows[0] if rows else None)
+
+
+def unsent_intro(db, opportunity_id):
+    return db.execute("""
+        SELECT d.id FROM outreach_drafts d WHERE d.opportunity_id = ? AND d.kind = 'intro'
+        AND NOT EXISTS (SELECT 1 FROM outreach_sends s WHERE s.draft_id = d.id)
+        ORDER BY d.id DESC LIMIT 1
+    """, (opportunity_id,)).fetchone()
+
+
 def routes(store, render, require_csrf):
     router = APIRouter(prefix="/entreprises")
 
     @router.get("")
-    def catalogue(request: Request, q: str = "", country: str = "", sector: str = "", page: int = 1, imported: int = 0):
-        if country not in {"", "regional", *COUNTRIES} or max(len(q), len(sector)) > 150 or not 1 <= page <= 10000:
-            raise HTTPException(400, "Filtre invalide.")
+    def catalogue(request: Request, state=Depends(catalogue_state), imported: int = 0):
+        q, country, sector, page = (state[key] for key in ("q", "country", "sector", "page"))
+        products = store.catalogue()
+        if state["product"] and not any(item["id"] == state["product"] for item in products):
+            raise HTTPException(400, "Choisissez un produit du portefeuille.")
         organizations, total, documents = [], 0, []
         with store.connect() as db:
             if has_directory(db):
-                filters = (normalize(q), country, "" if country == "regional" else country, normalize(sector))
+                sector_key = normalize(sector)
+                filters = (normalize(q), country, "" if country == "regional" else country, sector_key, sector_key)
                 conditions = """
                     WHERE instr(c.name_key, ?) > 0 AND (? = '' OR c.country = ?)
-                    AND EXISTS (SELECT 1 FROM directory_company_rows r
+                    AND (? = '' OR EXISTS (SELECT 1 FROM directory_company_rows r
                         JOIN source_file_entries e USING (document_id, section, line)
-                        WHERE r.company_id = c.id AND instr(e.sector_key, ?) > 0)
+                        WHERE r.company_id = c.id AND instr(e.sector_key, ?) > 0))
                 """
                 total = db.execute("SELECT count(*) FROM directory_companies c " + conditions, filters).fetchone()[0]
-                organizations = db.execute("SELECT c.* FROM directory_companies c " + conditions +
-                                           " ORDER BY c.name_key, c.country LIMIT ? OFFSET ?",
-                                           (*filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)).fetchall()
+                organizations = db.execute("""
+                    SELECT c.*, COALESCE((
+                        SELECT e.sector FROM directory_company_rows r
+                        JOIN source_file_entries e USING (document_id, section, line)
+                        WHERE r.company_id = c.id AND ? <> '' AND instr(e.sector_key, ?) > 0
+                        ORDER BY r.document_id DESC, r.line LIMIT 1
+                    ), c.sector) AS displayed_sector FROM directory_companies c
+                """ + conditions + " ORDER BY c.name_key, c.country LIMIT ? OFFSET ?",
+                    (sector_key, sector_key, *filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)).fetchall()
                 documents = db.execute("""
                     SELECT f.id, f.name, COUNT(*) AS entries FROM directory_company_rows r
                     JOIN source_files f ON f.id = r.document_id GROUP BY f.id, f.name ORDER BY f.id DESC
                 """).fetchall()
         return render(request, "companies.html", {"organizations": organizations, "documents": documents,
-                      "total": total, "countries": COUNTRIES, "q": q, "country": country, "sector": sector,
-                      "page": page, "more": total > page * PAGE_SIZE, "imported": imported,
-                      "filters": urlencode({"q": q, "country": country, "sector": sector})})
+                      "total": total, "countries": COUNTRIES, "products": products, **state,
+                      "more": total > page * PAGE_SIZE, "imported": imported,
+                      "selection": urlencode(state),
+                      "filters": urlencode({key: value for key, value in state.items() if key != "page"})})
 
     @router.post("/import")
     def upload(token: str = Form(), file: UploadFile = File()):
@@ -180,43 +282,81 @@ def routes(store, render, require_csrf):
             raise HTTPException(400, str(error)) from error
         return RedirectResponse(f"/entreprises?imported={document_id}#fichier-{document_id}", status_code=303)
 
-    @router.get("/{company_id}")
-    def detail(request: Request, company_id: int):
+    def company_view(request, company_id, state, error=None, status=200, added=False, entered=None):
+        products = store.catalogue()
+        product = next((item for item in products if item["id"] == state["product"]), None)
+        if state["product"] and product is None:
+            raise HTTPException(400, "Choisissez un produit du portefeuille.")
         with store.connect() as db:
             company, rows = company_details(db, company_id)
+            market = company["prospect_country"] or company["country"] or (entered or {}).get("country", "")
             prospects = db.execute("""
                 SELECT id, name FROM prospects WHERE country = ? ORDER BY name COLLATE NOCASE, id
-            """, (company["country"],)).fetchall() if company["country"] and not company["prospect_id"] else []
+            """, (market,)).fetchall() if market and not company["prospect_id"] else []
+            opportunity = db.execute("""
+                SELECT o.id, o.stage, c.name AS profile_name FROM opportunities o
+                JOIN client_profiles c ON c.id = o.profile_id WHERE o.prospect_id = ? AND o.product_id = ?
+            """, (company["prospect_id"], product["id"])).fetchone() if product and company["prospect_id"] else None
+            draft = unsent_intro(db, opportunity["id"]) if opportunity else None
+            profiles = db.execute("""
+                SELECT id, name FROM client_profiles WHERE product_id = ? AND country = ? ORDER BY id
+            """, (product["id"], market)).fetchall() if product and market and opportunity is None else []
+            capacities = active_capacities(db, product["id"]) if product else []
         return render(request, "company.html", {"company": company, "rows": rows, "fields": FIELDS,
-                      "links": public_link, "countries": COUNTRIES, "prospects": prospects})
+                      "links": public_link, "countries": COUNTRIES, "prospects": prospects, "products": products,
+                      "selected_product": product, "opportunity": opportunity, "profiles": profiles, "draft": draft,
+                      "closed": opportunity and opportunity["stage"] in CLOSED, "capacities": capacities,
+                      "selection": urlencode(state), "state": state, "error": error, "added": added,
+                      "entered": entered or {}, "proof": proof_row(rows, state["sector"])}, status)
+
+    @router.get("/{company_id}")
+    def detail(request: Request, company_id: int, state=Depends(catalogue_state), added: bool = False):
+        return company_view(request, company_id, state, added=added)
 
     @router.post("/{company_id}/prospect")
-    def associate(company_id: int, token: str = Form(), prospect_id: int = Form(0), country: str = Form("")):
+    def associate(request: Request, company_id: int, state=Depends(catalogue_state), token: str = Form(),
+                  prospect_id: int = Form(0), country: str = Form(""), intent: str = Form("associate"),
+                  profile_id: int = Form(0), capability_id: int = Form(0)):
         require_csrf(token)
-        with store.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            company, _ = company_details(db, company_id)
-            if company["prospect_id"]:
-                return RedirectResponse(f'/prospects/{company["prospect_id"]}', status_code=303)
-            market = company["country"] or country
-            if market not in COUNTRIES:
-                raise HTTPException(400, "Choisissez le pays du prospect.")
-            if prospect_id:
-                if not db.execute("SELECT id FROM prospects WHERE country = ? AND id = ?", (market, prospect_id)).fetchone():
-                    raise HTTPException(400, "Le prospect doit correspondre au pays de la fiche.")
-            else:
-                exact = db.execute("SELECT id FROM prospects WHERE country = ? AND name_key = ? ORDER BY id",
-                                   (market, company["name_key"])).fetchall()
-                if len(exact) > 1:
-                    raise HTTPException(409, "Plusieurs prospects portent ce nom. Choisissez la fiche correspondante.")
-                if exact:
-                    prospect_id = exact[0]["id"]
+        product_id = state["product"]
+        if intent not in {"associate", "draft"} or any(value < 0 for value in (prospect_id, profile_id, capability_id)):
+            raise HTTPException(400, "Action invalide.")
+        try:
+            with store.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                company, rows = company_details(db, company_id)
+                if product_id and not db.execute("SELECT 1 FROM products WHERE id = ?", (product_id,)).fetchone():
+                    raise CRMProblem("Choisissez un produit du portefeuille.")
+                market = company["prospect_country"] or company["country"] or country
+                linked_id = associate_prospect(db, company, prospect_id, market)
+                if intent == "associate":
+                    if product_id:
+                        return RedirectResponse(f"/entreprises/{company_id}?{urlencode(state)}&added=1#prospection",
+                                                status_code=303)
+                    return RedirectResponse(f"/prospects/{linked_id}", status_code=303)
+                if not product_id:
+                    raise CRMProblem("Choisissez le produit à présenter.")
+                opportunity = db.execute("""
+                    SELECT id, stage FROM opportunities WHERE prospect_id = ? AND product_id = ?
+                """, (linked_id, product_id)).fetchone()
+                if opportunity:
+                    if opportunity["stage"] in CLOSED:
+                        raise CRMProblem("L’opportunité de ce produit est clôturée.")
+                    opportunity_id = opportunity["id"]
                 else:
-                    prospect_id = db.execute("""
-                        INSERT INTO prospects(country, name, name_key, sector, website, domain, registry_id, registry_key)
-                        VALUES (?, ?, ?, ?, '', '', '', '')
-                    """, (market, company["name"], company["name_key"], company["sector"])).lastrowid
-            db.execute("UPDATE directory_companies SET prospect_id = ? WHERE id = ?", (prospect_id, company_id))
-        return RedirectResponse(f"/prospects/{prospect_id}", status_code=303)
+                    profile = directory_profile(db, product_id, market, profile_id)
+                    opportunity_id, _ = open_opportunity(db, linked_id, profile)
+                existing = unsent_intro(db, opportunity_id)
+                if existing:
+                    draft_id = existing["id"]
+                else:
+                    observation_id = directory_observation(db, company, proof_row(rows, state["sector"]), linked_id)
+                    draft_id = OutreachStorage.generate_in_transaction(db, opportunity_id, "intro", None,
+                                                                       observation_id, capability_id or None)
+            return RedirectResponse(f"/crm/{opportunity_id}/outreach/{draft_id}", status_code=303)
+        except (CRMProblem, OutreachProblem) as exc:
+            return company_view(request, company_id, state, str(exc), 400,
+                                entered={"country": country, "prospect_id": prospect_id,
+                                         "profile_id": profile_id, "capability_id": capability_id})
 
     return router
