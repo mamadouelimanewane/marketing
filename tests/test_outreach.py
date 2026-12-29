@@ -123,6 +123,39 @@ class OutreachTests(unittest.TestCase):
         self.post(self.workspace + "/oppositions", email="nouveau@example.test", reason="Opposition antérieure.")
         self.assertEqual(self.permission(email="nouveau@example.test").status_code, 400)
 
+    def test_pilotage_counts_recorded_events_once_and_filters_by_product(self):
+        self.permission()
+        draft = self.generate().url.path
+        daily = self.client.get("/pilotage?group=channel")
+        self.assertEqual(daily.status_code, 200)
+        self.assertIn(f'href="{draft}"', daily.text)
+        self.assertIn('href="/crm/1#actions"', daily.text)
+        self.assertIn("Aucun courriel consigné</th><td>1</td><td>0</td><td>0</td>", daily.text)
+
+        self.review(draft, "approve", attest=True)
+        self.assertNotIn(f'href="{draft}"', self.client.get("/pilotage").text)
+        self.review(draft, "export")
+        self.review(draft, "sent", attest=True)
+        self.post("/crm/1/notes", text="Relire les éléments envoyés.")
+        self.assertIn("Courriel envoyé manuellement</th><td>1</td><td>1</td><td>0</td>",
+                      self.client.get("/pilotage?group=channel").text)
+        for comment in ("Le prospect demande une démo.", "Le prospect confirme le rendez-vous."):
+            result = self.post("/crm/1/notes", text=comment, reply=True)
+            self.assertIn("Réponse du prospect consignée", result.text)
+        channel = self.client.get("/pilotage?group=channel").text
+        self.assertIn("Courriel envoyé manuellement</th><td>1</td><td>1</td><td>1</td>", channel)
+        self.assertIn("Sénégal</th><td>1</td><td>1</td><td>1</td>", self.client.get("/pilotage?group=country").text)
+        source = self.client.get("/pilotage?group=source").text
+        self.assertNotIn("Source non attribuée</th>", source)
+        self.assertIn("</th><td>1</td><td>1</td><td>1</td>", source)
+
+        self.post("/crm/1/stage", stage="lost", revision=1, reason="Budget reporté")
+        self.assertIn("Budget reporté", self.client.get("/pilotage?product=1").text)
+        other = self.client.get("/pilotage?product=2").text
+        self.assertNotIn("Budget reporté", other)
+        self.assertNotIn("Société Démo", other)
+        self.assertEqual(self.client.get("/pilotage?group=invalid").status_code, 400)
+
     def test_revoked_product_evidence_and_validation_block_release(self):
         self.permission()
         draft = self.generate().url.path

@@ -66,8 +66,9 @@
     <h2>Historique</h2>
     <form action="/crm/{{ record.id }}/notes" method="post">
       <input type="hidden" name="token" value="{{ csrf }}">
-      <label for="note">Note ou retour d’échange</label><textarea rows="2" id="note" name="text" maxlength="1200" required></textarea>
-      <button class="secondary">Ajouter la note</button>
+      <label for="note">Note ou résumé de la réponse</label><textarea rows="2" id="note" name="text" maxlength="1200" required></textarea>
+      <label class="checkbox"><input type="checkbox" name="reply" value="true"> Le prospect a répondu</label>
+      <button class="secondary">Consigner dans l’historique</button>
     </form>
     {% for event in history %}
       <article class="observation results"><h3>{{ event.action }}</h3>

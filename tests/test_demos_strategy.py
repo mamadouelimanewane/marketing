@@ -71,6 +71,8 @@ class DemoStrategyTests(unittest.TestCase):
         guest_a.post(action + "/1", data={"proof": proof})
         self.assertEqual(self.admin.get("/crm/1").text.count("Démo activée"), 1)
         self.assertNotIn("Démo activée", self.admin.get("/crm/2").text)
+        self.assertIn("Appeldoffres</th><td>2</td><td>0</td><td>0</td><td>2</td><td>1</td><td>0</td>",
+                      self.admin.get("/pilotage").text)
         with closing(sqlite3.connect(self.db)) as db:
             db.execute("UPDATE demo_spaces SET expires_at = 1 WHERE id = 1")
             db.commit()
@@ -81,8 +83,15 @@ class DemoStrategyTests(unittest.TestCase):
         new_code = re.search(r'/open#([A-Za-z0-9_-]{43})', rotated.text).group(1)
         self.assertNotEqual(invite_a, new_code)
         self.assertEqual(guest_a.post("/open", data={"token": invite_a}).status_code, 404)
-        self.assertIn("1/3", guest_a.post("/open", data={"token": new_code}).text)
+        reopened = guest_a.post("/open", data={"token": new_code})
+        self.assertIn("1/3", reopened.text)
+        new_proof = re.search(r'name="proof" value="([^"]+)"', reopened.text).group(1)
+        self.assertIn("2/3", guest_a.post(action + "/2", data={"proof": new_proof}).text)
+        self.assertIn("3/3", guest_a.post(action + "/3", data={"proof": new_proof}).text)
         self.post("/demos/1", action="revoke")
+        daily = self.admin.get("/pilotage").text
+        self.assertIn("Appeldoffres</th><td>2</td><td>0</td><td>0</td><td>2</td><td>1</td><td>1</td>", daily)
+        self.assertNotIn("Parcelle test alpha", daily)
         self.assertEqual(guest_a.post("/open", data={"token": new_code}).status_code, 404)
         self.assertEqual(guest_a.get(opened_a.url.path).status_code, 404)
         self.assertEqual(guest_b.get(opened_b.url.path).status_code, 200)

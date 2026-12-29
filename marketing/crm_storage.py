@@ -9,6 +9,7 @@ PIPELINE = {
     "won": "Gagné", "lost": "Perdu",
 }
 CLOSED = {"won", "lost"}
+REPLY_ACTIVITY = "Réponse du prospect consignée"
 TASK_TYPES = {
     "research": "Vérification", "followup": "Relance", "call": "Appel",
     "email": "Courriel", "meeting": "Rendez-vous", "demo": "Démo", "other": "Autre",
@@ -263,10 +264,10 @@ class CRMStorage:
                 db.execute("UPDATE crm_tasks SET due_on = ? WHERE id = ?", (due, task_id))
                 activity(db, opportunity_id, "Action replanifiée", f"{task['title']} · {task['due_on']} → {due}")
 
-    def note(self, opportunity_id, text):
+    def note(self, opportunity_id, text, *, reply=False):
         with self.store.connect() as db:
             self.require_opportunity(db, opportunity_id)
-            activity(db, opportunity_id, "Note commerciale", text)
+            activity(db, opportunity_id, REPLY_ACTIVITY if reply else "Note commerciale", text)
 
     @staticmethod
     def require_opportunity(db, opportunity_id):

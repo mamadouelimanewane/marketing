@@ -4,6 +4,7 @@ import re
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from .analytics import DIMENSIONS, daily_work, results
 from .crm_storage import CLOSED, PIPELINE, TASK_TYPES, CRMProblem, CRMStorage
 from .qualification import FIT, score_factors
 from .source_catalogue import COUNTRIES, SIGNALS
@@ -50,6 +51,16 @@ def routes(store, render, require_csrf):
             "stages": PIPELINE, "task_types": TASK_TYPES, "closed": record["stage"] in CLOSED,
             "signals": SIGNALS, "countries": COUNTRIES, "today": today.isoformat(), "error": error,
         }, 400 if error else 200)
+
+    @router.get("/pilotage")
+    def pilotage(request: Request, product: int = 0, group: str = "product"):
+        if product < 0 or group not in DIMENSIONS:
+            raise HTTPException(400, "Filtre invalide.")
+        return render(request, "pilotage.html", {
+            **daily_work(store, crm, product), **results(store, product, group),
+            "products": store.catalogue(), "selected_product": product, "selected_group": group,
+            "dimensions": DIMENSIONS, "stages": PIPELINE, "task_types": TASK_TYPES,
+        })
 
     @router.get("/crm")
     def pipeline(request: Request, product: int = 0, stage: str = ""):
@@ -135,10 +146,10 @@ def routes(store, render, require_csrf):
         return response(opportunity_id, "#actions")
 
     @router.post("/crm/{opportunity_id}/notes")
-    def note(request: Request, opportunity_id: int, token: str = Form(), text: str = Form()):
+    def note(request: Request, opportunity_id: int, token: str = Form(), text: str = Form(), reply: bool = Form(False)):
         require_csrf(token)
         try:
-            crm.note(opportunity_id, bounded(text, 1200, required=True))
+            crm.note(opportunity_id, bounded(text, 1200, required=True), reply=reply)
         except CRMProblem as error:
             return view(request, opportunity_id, str(error))
         return response(opportunity_id, "#historique")

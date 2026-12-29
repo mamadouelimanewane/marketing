@@ -124,7 +124,8 @@ Déclarez le numéro professionnel dans le carnet, puis renseignez les identifia
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ~~~
 
-## Suite du pilote
+## Pilotage commercial
 
-1. Service invité sur domaine HTTPS et observation des conversions après les démos.
-2. Connexions fournisseur autorisées et tâches récurrentes sur un environnement disponible en continu.
+**Pilotage** ouvre une vue quotidienne des opportunités prioritaires, des actions dues, des brouillons à valider et des démos accessibles. Les résultats cumulés se comparent par produit, profil client, pays, source de la preuve ou canal du premier courriel consigné.
+
+Dans l’historique d’une opportunité, cochez **Le prospect a répondu** en consignant la réponse. Chaque indicateur compte une opportunité une seule fois, même après plusieurs réponses ou démos. Les gains et pertes sont les clôtures enregistrées dans le pipeline. Les motifs des dernières pertes permettent de revenir directement à chaque fiche.

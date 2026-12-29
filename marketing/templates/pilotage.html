@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Pilotage commercial · Torodo{% endblock %}
+{% block content %}
+<h1>Pilotage commercial</h1>
+<form class="panel filters" method="get" action="/pilotage" aria-label="Filtrer le pilotage">
+  <div><label for="product">Produit</label><select id="product" name="product">
+    <option value="0">Tous les produits</option>
+    {% for item in products %}<option value="{{ item.id }}"{% if item.id == selected_product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select></div>
+  <div><label for="group">Comparer les résultats par</label><select id="group" name="group">
+    {% for key, label in dimensions.items() %}<option value="{{ key }}"{% if key == selected_group %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></div>
+  <button>Afficher</button>
+</form>
+
+<div class="cards results">
+  <section class="panel">
+    <div class="card-heading"><h2>Opportunités prioritaires</h2><a href="/crm?product={{ selected_product }}">Pipeline</a></div>
+    {% if promising %}<ul class="items results">
+      {% for row in promising %}<li class="product-row">
+        <div><a class="item-title" href="/crm/{{ row.id }}">{{ row.prospect_name }}</a>
+          <div class="muted">{{ row.product_name }} · {{ stages[row.stage] }}</div></div>
+        <span class="tag">{{ row.score }}/100</span>
+      </li>{% endfor %}
+    </ul>{% else %}<p class="muted">Aucune opportunité ouverte avec un score positif.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="card-heading"><h2>Actions dues</h2><a href="/crm?product={{ selected_product }}">Toutes les actions dues</a></div>
+    {% if due %}<ul class="items results">
+      {% for row in due %}<li class="product-row">
+        <div><a class="item-title" href="/crm/{{ row.opportunity_id }}#actions">{{ row.title }}</a>
+          <div class="muted">{{ row.prospect_name }} · {{ row.product_name }} · {{ task_types[row.kind] }}</div></div>
+        <span class="tag{% if row.due_on < today %} overdue{% endif %}">{{ row.due_on }}</span>
+      </li>{% endfor %}
+    </ul>{% else %}<p class="muted">Aucune action arrivée à échéance.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="card-heading"><h2>Brouillons à valider</h2><a href="/campaigns?product={{ selected_product }}">Tous les brouillons</a></div>
+    {% if drafts %}<ul class="items results">
+      {% for row in drafts %}<li class="product-row">
+        <div><a class="item-title" href="/crm/{{ row.opportunity_id }}/outreach/{{ row.id }}">{{ row.subject }}</a>
+          <div class="muted">{{ row.prospect_name }} · {{ row.product_name }}</div></div>
+      </li>{% endfor %}
+    </ul>{% else %}<p class="muted">Aucun brouillon en attente de validation.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="card-heading"><h2>Démos en cours</h2><a href="/demos?product={{ selected_product }}">Toutes les démos</a></div>
+    {% if demos %}<ul class="items results">
+      {% for row in demos %}<li class="product-row">
+        <div><a class="item-title" href="/demos/{{ row.id }}">{{ row.title }}</a>
+          <div class="muted">{{ row.prospect_name }} · {{ row.product_name }} · Jusqu’au {{ row.expires_on }} UTC</div></div>
+        <span class="tag">{% if row.activated_at %}Activée{% elif row.opened_at %}Ouverte{% else %}En attente{% endif %}</span>
+      </li>{% endfor %}
+    </ul>{% else %}<p class="muted">Aucune démo accessible actuellement.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel results">
+  <h2>Résultats cumulés</h2>
+  {% if report %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ dimensions[selected_group] }}</th>{% for label in metrics.values() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in report %}<tr><th scope="row">{{ row.label }}</th>{% for key in metrics %}<td>{{ row[key] }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <tfoot><tr><th scope="row">Total</th>{% for key in metrics %}<td>{{ totals[key] }}</td>{% endfor %}</tr></tfoot>
+  </table></div>
+  <p class="help results">Chaque colonne compte les opportunités avec au moins un événement correspondant. Une démo est activée à la première étape et terminée après les trois étapes. Les gains et pertes reflètent l’étape actuelle du pipeline.</p>
+  {% if selected_group == 'source' %}<p class="help">La source vient de la preuve du premier courriel consigné ou, en son absence, d’une preuve de qualification.</p>{% endif %}
+  {% if selected_group == 'channel' %}<p class="help">Le canal correspond au premier courriel consigné. Une réponse saisie dans le CRM peut avoir été reçue par un autre canal.</p>{% endif %}
+  {% else %}<p class="muted">Les résultats s’afficheront dès l’ouverture d’une opportunité.</p>{% endif %}
+</section>
+
+<section class="panel results">
+  <h2>Motifs de perte récents</h2>
+  {% if losses %}<ul class="items">
+    {% for row in losses %}<li class="product-row">
+      <div><a class="item-title" href="/crm/{{ row.id }}">{{ row.prospect_name }}</a>
+        <div class="muted">{{ row.product_name }} · {{ row.closed_at[:10] }}</div>
+        <p>{{ row.closure_note }}</p></div>
+    </li>{% endfor %}
+  </ul>{% else %}<p class="muted">Aucune opportunité classée comme perdue.</p>{% endif %}
+</section>
+{% endblock %}
