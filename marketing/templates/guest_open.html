@@ -1,16 +1,18 @@
 <!doctype html>
 <html lang="fr"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Invitation à une démonstration</title><link rel="stylesheet" href="/static/app.css">
+  <title>Invitation à une démonstration · Torodo</title><link rel="stylesheet" href="/static/app.css?v=2">
   <script src="/static/redeem-demo.js" defer></script>
-</head><body><main class="wrap guest">
-  <section class="panel">
+</head><body class="guest-page"><main class="wrap guest guest-access">
+  <section class="panel guest-invitation">
+    <p class="guest-brand"><span aria-hidden="true">T</span> Torodo</p>
     <h1>Accéder à la démonstration</h1>
+    <p class="page-intro">Saisissez le code fourni dans votre invitation.</p>
     {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
     <form id="invite-form" action="/open" method="post">
       <label for="invite-code">Code d’invitation</label>
       <input type="password" id="invite-code" name="token" maxlength="43" autocomplete="off" required>
-      <button>Ouvrir la démonstration</button>
+      <button type="submit">Ouvrir la démonstration</button>
     </form>
   </section>
 </main></body></html>

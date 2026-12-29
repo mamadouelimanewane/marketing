@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Brouillons · Direction commerciale IA{% endblock %}
+{% block title %}Brouillons · Torodo{% endblock %}
 {% block content %}
 <div class="page-heading"><h1>Brouillons commerciaux</h1><a class="button-link" href="/crm">Ouvrir une opportunité</a></div>
+<p class="page-intro">Consultez le destinataire, les preuves et le texte avant de valider une version.</p>
 <form class="panel filters" method="get" action="/campaigns" aria-label="Filtrer les brouillons">
   <div><label for="product">Produit</label><select id="product" name="product">
     <option value="0">Tous</option>
@@ -11,7 +12,7 @@
 </form>
 <section class="panel results">
   {% if drafts %}
-  <div class="table-wrap"><table>
+  <div class="table-wrap" role="region" aria-label="Tableau des brouillons" tabindex="0"><table>
     <thead><tr><th>Brouillon</th><th>Organisation et produit</th><th>Type</th><th>État</th></tr></thead>
     <tbody>
     {% for draft in drafts %}
@@ -19,7 +20,7 @@
         <br><small>Version {{ draft.number }}</small></td>
       <td>{{ draft.prospect_name }}<br><small>{{ draft.product_name }}</small></td>
       <td>{{ kinds[draft.kind] }}</td>
-      <td>{% if draft.sent_at %}Envoi consigné{% elif draft.reviewed_at %}Validation enregistrée{% else %}À valider{% endif %}</td></tr>
+      <td>{% if draft.sent_at %}<span class="tag neutral">Envoi consigné</span>{% elif draft.reviewed_at %}<span class="tag">Validation enregistrée</span>{% else %}<span class="tag pending">À valider</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>

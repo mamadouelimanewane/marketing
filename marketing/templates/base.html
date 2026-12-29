@@ -3,24 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Direction commerciale IA{% endblock %}</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <meta name="theme-color" content="#15232c">
+  <title>{% block title %}Torodo{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css?v=2">
+  <link rel="stylesheet" href="/static/workspace.css?v=2">
 </head>
-<body>
-  <header class="topbar">
-    <div class="wrap masthead">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span> Direction commerciale IA</a>
-      <nav class="primary-nav" aria-label="Navigation principale">
-        {% for href, label in [('/pilotage', 'Pilotage'), ('/', 'Portefeuille'), ('/launches', 'Lancements'), ('/profiles', 'Profils clients'), ('/sources', 'Sources'), ('/prospects', 'Prospects'), ('/crm', 'Pipeline'), ('/campaigns', 'Brouillons'), ('/demos', 'Démos'), ('/contacts', 'Contacts')] %}
-          {% set active = request.url.path == href or (href != '/' and request.url.path.startswith(href + '/')) or (href == '/' and request.url.path.startswith('/products/')) %}
-          <a class="nav-link" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+{% set path = request.url.path %}
+{% set parts = path.split('/') %}
+{% set area = '/campaigns' if path.startswith('/crm/') and ('outreach' in parts or 'whatsapp' in parts)
+  else '/demos' if path.startswith('/crm/') and 'demos' in parts
+  else '/' if parts[1] in ('', 'products') else '/' ~ parts[1] %}
+{% set groups = [
+  ('Suivi commercial', [('/pilotage', 'Tableau de bord', 'grid'), ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail'), ('/demos', 'Démonstrations', 'screen')]),
+  ('Prospection', [('/entreprises', 'Base entreprises', 'building'), ('/prospects', 'Prospects', 'target'), ('/contacts', 'Contacts', 'contact'), ('/sources', 'Sources et annuaires', 'book')]),
+  ('Produits', [('/', 'Portefeuille', 'box'), ('/profiles', 'Profils clients', 'profile'), ('/launches', 'Lancements', 'flag')])
+] %}
+{% macro brand() %}<a class="workspace-brand" href="/pilotage"><span class="workspace-mark" aria-hidden="true">T</span><span>Torodo</span></a>{% endmacro %}
+{% macro nav() %}
+  <nav class="workspace-nav" aria-label="Navigation principale">
+    {% for group, links in groups %}
+      <div class="nav-group">
+        <p>{{ group }}</p>
+        {% for href, label, icon in links %}
+        <a href="{{ href }}"{% if area == href %} aria-current="{{ 'page' if href == path else 'location' }}"{% endif %}>
+          <span class="ui-icon icon-{{ icon }}" aria-hidden="true"></span>{{ label }}
+        </a>
         {% endfor %}
-      </nav>
+      </div>
+    {% endfor %}
+    <div class="nav-settings">
+      <a href="/integrations"{% if area == '/integrations' %} aria-current="{{ 'page' if path == area else 'location' }}"{% endif %}>
+        <span class="ui-icon icon-settings" aria-hidden="true"></span>Connexions
+      </a>
     </div>
-  </header>
-  <main class="wrap">
-    {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
-    {% block content %}{% endblock %}
-  </main>
+  </nav>
+{% endmacro %}
+<body class="workspace">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <aside class="workspace-sidebar">
+    {{ brand() }}
+    {{ nav() }}
+  </aside>
+  <div class="workspace-main">
+    <header class="workspace-header">
+      <div class="mobile-bar">
+        {{ brand() }}
+        <details class="mobile-navigation">
+          <summary><span class="ui-icon icon-menu" aria-hidden="true"></span>Menu</summary>
+          {{ nav() }}
+        </details>
+      </div>
+      <div class="workspace-toolbar">
+        <div class="location-label">
+        {% for group, links in groups %}
+          {% for href, label, icon in links if href == area %}
+            <span>{{ group }}</span><span aria-hidden="true" class="location-divider"></span><strong>{{ label }}</strong>
+          {% endfor %}
+        {% endfor %}
+        {% if area == '/integrations' %}<strong>Connexions des canaux</strong>{% endif %}
+        </div>
+        <form class="global-search" action="/entreprises" method="get" role="search" aria-label="Rechercher dans la base entreprises">
+          <label class="sr-only" for="workspace-search">Rechercher une entreprise</label>
+          <input type="search" id="workspace-search" name="q" placeholder="Rechercher une entreprise…" maxlength="150" required>
+          <button aria-label="Rechercher"><span class="ui-icon icon-search" aria-hidden="true"></span></button>
+        </form>
+        <span class="workspace-private"><span class="ui-icon icon-lock" aria-hidden="true"></span>Espace privé</span>
+      </div>
+    </header>
+    <main id="contenu" class="workspace-content" tabindex="-1">
+      {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </body>
 </html>

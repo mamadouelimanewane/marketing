@@ -3,7 +3,7 @@
 {% block content %}
 <a class="back" href="/crm/{{ context.id }}/outreach">← Brouillons de l’opportunité</a>
 <div class="page-heading"><h1>{{ kind }}</h1>
-  <span class="tag">{% if version.sent_at %}Envoi consigné{% elif approved %}Approuvé{% else %}À valider{% endif %}</span></div>
+  <span class="tag {{ 'neutral' if version.sent_at else 'pending' if not approved else '' }}">{% if version.sent_at %}Envoi consigné{% elif approved %}Approuvé{% else %}À valider{% endif %}</span></div>
 <p class="page-intro">{{ context.prospect_name }} · {{ context.product_name }} · Version {{ version.number }}</p>
 <div class="layout">
   <div class="stack">
@@ -20,7 +20,9 @@
           <p class="help">Identifiant Gmail {{ gmail_attempt.message_id }}</p>
         {% else %}<p class="approved">Envoi manuel consigné le {{ version.sent_at }} UTC.</p>{% endif %}
       {% elif issue %}
-        <p class="muted">{{ issue }}</p>
+        <div class="review-status"><p><strong>Validation en attente</strong></p><p>{{ issue }}</p>
+          {% if not closed %}<a href="/crm/{{ context.id }}/outreach#destinataires">Vérifier le destinataire et son autorisation</a>{% endif %}
+        </div>
       {% elif approved %}
         <p class="approved">Version approuvée le {{ review.reviewed_at }} UTC.</p>
         {% if gmail_attempt and gmail_attempt.state in ['pending', 'uncertain'] %}
@@ -39,7 +41,7 @@
         <div class="inline-links">
           <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
             <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
-            <button name="action" value="export">Télécharger le courriel approuvé</button>
+            <button class="secondary" name="action" value="export">Télécharger le courriel approuvé</button>
           </form>
           <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
             <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">

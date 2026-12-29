@@ -83,24 +83,28 @@ def results(store, product, group):
 def daily_work(store, crm, product):
     today = date.today().isoformat()
     records, due = crm.board(product, "")
+    open_records = [row for row in records if row["stage"] not in CLOSED]
     promising = sorted(
-        (row for row in records if row["stage"] not in CLOSED and row["score"] > 0),
+        (row for row in open_records if row["score"] > 0),
         key=lambda row: (-row["score"], row["next_due"] or "9999-12-31", row["id"]),
     )
     with store.connect() as db:
-        drafts = db.execute(DRAFT_LIST + """
+        drafts = db.execute("SELECT queue.*, COUNT(*) OVER () AS queue_total FROM (" + DRAFT_LIST + """
             WHERE (:product = 0 OR o.product_id = :product) AND o.stage NOT IN ('won', 'lost')
                 AND s.draft_id IS NULL AND r.id IS NULL AND NOT EXISTS (
                     SELECT 1 FROM gmail_attempts g WHERE g.draft_id = d.id AND g.state IN ('pending', 'uncertain')
                 )
-            ORDER BY v.written_at, d.id LIMIT 5
+            ) AS queue ORDER BY queue.written_at, queue.id LIMIT 5
         """, {"product": product}).fetchall()
         demos = db.execute("""
             SELECT d.id, d.title, d.opened_at, d.activated_at, p.name AS product_name, a.name AS prospect_name,
-                strftime('%Y-%m-%d %H:%M', d.expires_at, 'unixepoch') AS expires_on
+                strftime('%Y-%m-%d %H:%M', d.expires_at, 'unixepoch') AS expires_on, COUNT(*) OVER () AS queue_total
             FROM demo_spaces d JOIN opportunities o ON o.id = d.opportunity_id
             JOIN products p ON p.id = o.product_id JOIN prospects a ON a.id = o.prospect_id
             WHERE d.revoked_at IS NULL AND d.expires_at > :now AND (:product = 0 OR o.product_id = :product)
             ORDER BY d.expires_at, d.id LIMIT 5
         """, {"product": product, "now": now_epoch()}).fetchall()
-    return {"promising": promising[:5], "due": due[:5], "drafts": drafts, "demos": demos, "today": today}
+    return {"promising": promising[:5], "due": due[:5], "drafts": drafts, "demos": demos, "today": today,
+            "daily_counts": {"open": len(open_records), "due": len(due),
+                             "drafts": drafts[0]["queue_total"] if drafts else 0,
+                             "demos": demos[0]["queue_total"] if demos else 0}}

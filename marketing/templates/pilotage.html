@@ -1,49 +1,67 @@
 {% extends "base.html" %}
 {% block title %}Pilotage commercial · Torodo{% endblock %}
 {% block content %}
-<h1>Pilotage commercial</h1>
-<form class="panel filters" method="get" action="/pilotage" aria-label="Filtrer le pilotage">
+<section class="dashboard-hero" aria-labelledby="dashboard-title">
+  <div>
+    <time datetime="{{ today }}">{{ today[8:10] }}/{{ today[5:7] }}/{{ today[:4] }}</time>
+    <h1 id="dashboard-title">Pilotage commercial</h1>
+    <p>Retrouvez les actions à traiter et suivez vos opportunités.</p>
+  </div>
+  {% if drafts %}<a class="button-link" href="#validations">Voir les brouillons à valider <span aria-hidden="true">→</span></a>
+  {% elif due %}<a class="button-link" href="#actions-dues">Voir les actions dues <span aria-hidden="true">→</span></a>
+  {% else %}<a class="button-link" href="/entreprises">Rechercher une entreprise <span aria-hidden="true">→</span></a>{% endif %}
+</section>
+<form class="panel filters dashboard-scope" method="get" action="/pilotage" aria-label="Filtrer le pilotage">
+  <input type="hidden" name="group" value="{{ selected_group }}">
   <div><label for="product">Produit</label><select id="product" name="product">
     <option value="0">Tous les produits</option>
     {% for item in products %}<option value="{{ item.id }}"{% if item.id == selected_product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
   </select></div>
-  <div><label for="group">Comparer les résultats par</label><select id="group" name="group">
-    {% for key, label in dimensions.items() %}<option value="{{ key }}"{% if key == selected_group %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></div>
   <button>Afficher</button>
 </form>
 
-<div class="cards results">
-  <section class="panel">
-    <div class="card-heading"><h2>Opportunités prioritaires</h2><a href="/crm?product={{ selected_product }}">Pipeline</a></div>
-    {% if promising %}<ul class="items results">
-      {% for row in promising %}<li class="product-row">
-        <div><a class="item-title" href="/crm/{{ row.id }}">{{ row.prospect_name }}</a>
-          <div class="muted">{{ row.product_name }} · {{ stages[row.stage] }}</div></div>
-        <span class="tag">{{ row.score }}/100</span>
-      </li>{% endfor %}
-    </ul>{% else %}<p class="muted">Aucune opportunité ouverte avec un score positif.</p>{% endif %}
-  </section>
-  <section class="panel">
-    <div class="card-heading"><h2>Actions dues</h2><a href="/crm?product={{ selected_product }}">Toutes les actions dues</a></div>
+<nav class="dashboard-summary" aria-label="Indicateurs de pilotage">
+  {% for label, count, href, icon in [
+    ('Opportunités ouvertes', daily_counts.open, '/crm?product=' ~ selected_product, 'columns'),
+    ('Actions dues', daily_counts.due, '#actions-dues', 'flag'),
+    ('Brouillons à valider', daily_counts.drafts, '#validations', 'mail'),
+    ('Démos en cours', daily_counts.demos, '#demos-en-cours', 'screen')
+  ] %}
+    <a class="metric-link" href="{{ href }}"><span class="metric-icon" aria-hidden="true"><span class="ui-icon icon-{{ icon }}"></span></span><strong>{{ count }}</strong><span>{{ label }}</span></a>
+  {% endfor %}
+</nav>
+
+<div class="cards daily-panels">
+  <section class="panel" id="actions-dues">
+    <div class="card-heading"><h2>Actions dues</h2><a href="/crm?product={{ selected_product }}#actions-pipeline">Toutes les actions dues</a></div>
     {% if due %}<ul class="items results">
       {% for row in due %}<li class="product-row">
         <div><a class="item-title" href="/crm/{{ row.opportunity_id }}#actions">{{ row.title }}</a>
           <div class="muted">{{ row.prospect_name }} · {{ row.product_name }} · {{ task_types[row.kind] }}</div></div>
         <span class="tag{% if row.due_on < today %} overdue{% endif %}">{{ row.due_on }}</span>
       </li>{% endfor %}
-    </ul>{% else %}<p class="muted">Aucune action arrivée à échéance.</p>{% endif %}
+    </ul>{% else %}<div class="empty-state"><p>Aucune action arrivée à échéance.</p></div>{% endif %}
   </section>
-  <section class="panel">
+  <section class="panel" id="validations">
     <div class="card-heading"><h2>Brouillons à valider</h2><a href="/campaigns?product={{ selected_product }}">Tous les brouillons</a></div>
     {% if drafts %}<ul class="items results">
       {% for row in drafts %}<li class="product-row">
         <div><a class="item-title" href="/crm/{{ row.opportunity_id }}/outreach/{{ row.id }}">{{ row.subject }}</a>
           <div class="muted">{{ row.prospect_name }} · {{ row.product_name }}</div></div>
       </li>{% endfor %}
-    </ul>{% else %}<p class="muted">Aucun brouillon en attente de validation.</p>{% endif %}
+    </ul>{% else %}<div class="empty-state"><p>Aucun brouillon en attente de validation.</p></div>{% endif %}
   </section>
-  <section class="panel">
+  <section class="panel" id="priorites">
+    <div class="card-heading"><h2>Opportunités prioritaires</h2><a href="/crm?product={{ selected_product }}">Ouvrir le pipeline</a></div>
+    {% if promising %}<ul class="items results">
+      {% for row in promising %}<li class="product-row">
+        <div><a class="item-title" href="/crm/{{ row.id }}">{{ row.prospect_name }}</a>
+          <div class="muted">{{ row.product_name }} · {{ stages[row.stage] }}</div></div>
+        <span class="tag">{{ row.score }}/100</span>
+      </li>{% endfor %}
+    </ul>{% else %}<div class="empty-state"><p>Aucune opportunité ouverte avec un score positif.</p></div>{% endif %}
+  </section>
+  <section class="panel" id="demos-en-cours">
     <div class="card-heading"><h2>Démos en cours</h2><a href="/demos?product={{ selected_product }}">Toutes les démos</a></div>
     {% if demos %}<ul class="items results">
       {% for row in demos %}<li class="product-row">
@@ -51,14 +69,21 @@
           <div class="muted">{{ row.prospect_name }} · {{ row.product_name }} · Jusqu’au {{ row.expires_on }} UTC</div></div>
         <span class="tag">{% if row.activated_at %}Activée{% elif row.opened_at %}Ouverte{% else %}En attente{% endif %}</span>
       </li>{% endfor %}
-    </ul>{% else %}<p class="muted">Aucune démo accessible actuellement.</p>{% endif %}
+    </ul>{% else %}<div class="empty-state"><p>Aucune démo accessible actuellement.</p></div>{% endif %}
   </section>
 </div>
 
-<section class="panel results">
+<section class="panel results" id="resultats">
   <h2>Résultats cumulés</h2>
   {% if report %}
-  <div class="table-wrap"><table>
+  <form class="filters report-scope" method="get" action="/pilotage#resultats" aria-label="Comparer les résultats">
+    <input type="hidden" name="product" value="{{ selected_product }}">
+    <div><label for="group">Comparer par</label><select id="group" name="group">
+      {% for key, label in dimensions.items() %}<option value="{{ key }}"{% if key == selected_group %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <button class="secondary">Comparer</button>
+  </form>
+  <div class="table-wrap" role="region" aria-label="Tableau des résultats cumulés" tabindex="0"><table>
     <thead><tr><th scope="col">{{ dimensions[selected_group] }}</th>{% for label in metrics.values() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in report %}<tr><th scope="row">{{ row.label }}</th>{% for key in metrics %}<td>{{ row[key] }}</td>{% endfor %}</tr>{% endfor %}</tbody>
     <tfoot><tr><th scope="row">Total</th>{% for key in metrics %}<td>{{ totals[key] }}</td>{% endfor %}</tr></tfoot>

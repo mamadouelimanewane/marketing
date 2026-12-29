@@ -1,20 +1,21 @@
 <!doctype html>
 <html lang="fr"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ space.title }}</title><link rel="stylesheet" href="/static/app.css">
-</head><body><main class="wrap guest">
-  <h1>{{ space.title }}</h1>
-  <p class="page-intro">{{ space.objective or scenario.example }} · Simulation avec données fictives</p>
-  <section class="panel">
-    <h2>Jeu de démonstration</h2>
-    <dl class="details">{% for label, value, status in scenario.records %}<dt>{{ label }}</dt><dd>{{ value }} · {{ status }}</dd>{% endfor %}</dl>
-  </section>
-  <section class="panel results">
-    <h2>Parcours <span class="tag">{{ space.progress }}/3</span></h2>
-    <ol>
+  <title>{{ space.title }} · Torodo</title><link rel="stylesheet" href="/static/app.css?v=2">
+</head><body class="guest-page"><main class="wrap guest">
+  <header class="guest-hero">
+    <p class="guest-brand"><span aria-hidden="true">T</span> Torodo</p>
+    <h1>{{ space.title }}</h1>
+    <p>{{ space.objective or scenario.example }}</p>
+  </header>
+  <section class="panel guest-journey">
+    <div class="card-heading"><h2>Parcours de démonstration</h2><span class="tag">{{ space.progress }}/{{ steps|length }}</span></div>
+    <progress value="{{ space.progress }}" max="{{ steps|length }}" aria-label="Étapes terminées">{{ space.progress }}/{{ steps|length }}</progress>
+    <ol class="guest-steps">
       {% for step in steps %}
-      <li class="results"><strong>{{ step }}</strong>
-        {% if loop.index <= space.progress %}<span class="muted"> · Étape terminée</span>
+      <li class="guest-step"{% if loop.index == space.progress + 1 %} aria-current="step"{% endif %}>
+        <strong>{{ step }}</strong>
+        {% if loop.index <= space.progress %}<span class="tag">Terminée</span>
         {% elif loop.index == space.progress + 1 %}
           <form action="/spaces/{{ public_id }}/steps/{{ loop.index }}" method="post">
             <input type="hidden" name="proof" value="{{ proof }}"><button>Valider cette étape</button>
@@ -23,5 +24,9 @@
       </li>
       {% endfor %}
     </ol>
+  </section>
+  <section class="panel results">
+    <h2>Données fictives utilisées</h2>
+    <dl class="details">{% for label, value, status in scenario.records %}<dt>{{ label }}</dt><dd>{{ value }} · {{ status }}</dd>{% endfor %}</dl>
   </section>
 </main></body></html>

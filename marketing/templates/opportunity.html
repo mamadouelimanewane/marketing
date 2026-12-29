@@ -4,11 +4,14 @@
 <a class="back" href="/crm?product={{ record.product_id }}">← Pipeline du produit</a>
 <div class="page-heading"><h1>{{ record.prospect_name }}</h1><div class="inline-links">
   <a class="button-link" href="/crm/{{ record.id }}/outreach">Brouillons et destinataires</a>
-  <a class="button-link" href="/crm/{{ record.id }}/whatsapp">WhatsApp Business</a>
-  <a class="button-link" href="/crm/{{ record.id }}/demos">Démos · {{ record.demos_activated }} activée(s)</a>
+  <a class="button-link secondary" href="/crm/{{ record.id }}/whatsapp">WhatsApp Business</a>
+  <a class="button-link secondary" href="/crm/{{ record.id }}/demos">Démos{% if record.demos_activated %} · {{ record.demos_activated }} activée{{ 's' if record.demos_activated != 1 else '' }}{% endif %}</a>
 </div></div>
 <p class="page-intro"><a href="/products/{{ record.product_id }}">{{ record.product_name }}</a> ·
   <a href="/profiles?product={{ record.product_id }}#profil-{{ record.profile_id }}">{{ record.profile_name }}</a> · {{ countries[record.country] }}</p>
+<nav aria-label="Sections de l’opportunité"><ul class="section-links">
+  <li><a href="#actions">Prochaines actions</a></li><li><a href="#qualification">Qualification</a></li><li><a href="#historique">Historique</a></li>
+</ul></nav>
 <div class="layout detail">
 <div class="stack">
   <section class="panel">

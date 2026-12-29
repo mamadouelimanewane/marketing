@@ -1,6 +1,9 @@
 {% extends "base.html" %}
+{% block title %}Portefeuille · Torodo{% endblock %}
 {% block content %}
-<h1>Portefeuille</h1>
+<div class="page-heading"><h1>Portefeuille de produits</h1><div class="inline-links">
+  <a class="button-link secondary" href="/pilotage">Tableau de bord</a><a class="button-link" href="#nouveau-produit">Ajouter un produit</a>
+</div></div>
 <div class="stats">
   <div class="stat"><strong>{{ products|length }}</strong><span>Produits</span></div>
   <div class="stat"><strong>{{ products|sum(attribute='approved') }}</strong><span>Capacités validées</span></div>
@@ -27,7 +30,7 @@
     {% endfor %}
     </ul>
   </section>
-  <section class="panel">
+  <section class="panel" id="nouveau-produit">
     <h2>Ajouter un produit</h2>
     <form method="post" action="/products">
       <input type="hidden" name="token" value="{{ csrf }}">
