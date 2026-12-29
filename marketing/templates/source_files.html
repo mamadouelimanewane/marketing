@@ -41,5 +41,13 @@
     <p class="muted">{{ item.entry_count }} entrées indexées · {{ item.indexed_at }}{% if imported == item.id %} · Index disponible{% endif %}</p>
   </article>
   {% else %}<p class="muted">Aucun fichier référencé.</p>{% endfor %}
+  <details class="results">
+    <summary>Ajouter un index d’organisations</summary>
+    <form method="post" action="/sources/fichiers" enctype="multipart/form-data">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="source-file-index">Index du fichier (JSON)</label><input id="source-file-index" type="file" name="index" accept=".json,application/json" required>
+      <button>Ajouter au registre</button>
+    </form>
+  </details>
 </section>
 {% endblock %}
