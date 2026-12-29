@@ -86,6 +86,19 @@ def routes(store, render, require_csrf):
     def settings(request: Request):
         return view(request)
 
+    @router.post("/integrations/whatsapp/number")
+    def whatsapp_number(request: Request, token: str = Form(), number: str = Form()):
+        require_csrf(token)
+        phone = normalize_phone(number)
+        if phone is None:
+            return view(request, error="Renseignez le numéro WhatsApp Business au format international.", status=400)
+        with store.connect() as db:
+            db.execute("""
+                INSERT INTO channel_settings(id, sender_email, whatsapp_phone) VALUES (1, '', ?)
+                ON CONFLICT(id) DO UPDATE SET whatsapp_phone = excluded.whatsapp_phone
+            """, (phone,))
+        return RedirectResponse("/integrations#whatsapp", status_code=303)
+
     @router.post("/integrations/gmail/connect")
     def connect(request: Request, token: str = Form()):
         require_csrf(token)

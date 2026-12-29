@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Ouvrir le brouillon dans WhatsApp{% endblock %}
+{% block content %}
+<a class="back" href="{{ draft }}">← Retour à la validation Torodo</a>
+<h1>Ouvrir dans WhatsApp Business</h1>
+<section class="panel">
+  <p>Expéditeur prévu {{ sender }} · Destinataire {{ phone }}</p>
+  <pre class="draft-body">{{ body }}</pre>
+  <p>Vérifiez que WhatsApp utilise le compte professionnel affiché, puis appuyez sur Envoyer dans WhatsApp. Revenez dans Torodo pour consigner l’envoi.</p>
+  <a class="button-link" href="{{ url }}" rel="noopener noreferrer" target="_blank">Ouvrir la conversation avec le texte validé</a>
+</section>
+{% endblock %}

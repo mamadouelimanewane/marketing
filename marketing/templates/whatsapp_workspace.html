@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp Business · {{ context.prospect_name }}{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ context.id }}">← Opportunité</a>
+<h1>WhatsApp Business</h1>
+<p class="page-intro">{{ context.product_name }} · {{ context.prospect_name }} · {{ context.profile_name }}</p>
+<div class="layout detail">
+  <div class="stack">
+    <section class="panel">
+      <h2>Préparer un message</h2>
+      <p class="help">Expéditeur professionnel {{ sender or 'à déclarer' }}. <a href="/integrations#whatsapp">Connexion WhatsApp Business</a></p>
+      {% if closed %}<p class="muted">L’opportunité est clôturée.</p>
+      {% elif not observations %}<p class="muted"><a href="/prospects/{{ context.prospect_id }}">Ajoutez un fait sourcé au dossier du prospect</a> avant de rédiger un message.</p>
+      {% else %}
+      <form method="post" action="{{ workspace }}/drafts" class="results">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <label for="kind">Type de message</label><select id="kind" name="kind">
+          {% for key, label in kinds.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+        {% include "whatsapp_fields.html" %}
+        <button>Rédiger le brouillon</button>
+      </form>
+      {% endif %}
+    </section>
+    <section class="panel">
+      <h2>Messages préparés</h2>
+      {% if drafts %}<ul class="items">
+        {% for row in drafts %}<li class="product-row">
+          <div><a class="item-title" href="{{ workspace }}/{{ row.draft_id }}">{{ kinds[row.kind] }} · Version {{ row.number }}</a>
+            <div class="muted">{{ row.body|truncate(100, True) }}</div></div>
+          <span class="tag">{% if row.sent_at %}Envoi consigné{% elif row.opened_at %}Envoi à consigner{% else %}À vérifier{% endif %}</span>
+        </li>{% endfor %}
+      </ul>{% else %}<p class="muted">Aucun brouillon WhatsApp pour cette opportunité.</p>{% endif %}
+    </section>
+  </div>
+  <section class="panel" id="accords">
+    <div class="card-heading"><h2>Accords et oppositions</h2><a href="/contacts?prospect={{ context.prospect_id }}">Carnet d’adresses</a></div>
+    {% for item in contacts %}
+    <article class="observation">
+      <h3>{{ item.phone }}</h3>
+      {% if item.opposed_at %}<p class="alert">Opposition WhatsApp enregistrée pour tous les produits.</p>
+      {% else %}
+        {% if item.revision %}<p class="muted">{{ item.basis }}{% if item.expires_on %} · Échéance {{ item.expires_on }}{% endif %}</p>
+        {% else %}<p class="muted">Accord à documenter pour {{ context.product_name }}.</p>{% endif %}
+        {% if not closed %}<details>
+          <summary>Consigner ou mettre à jour l’accord</summary>
+          <form method="post" action="{{ workspace }}/permissions" class="results">
+            <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="contact_id" value="{{ item.id }}">
+            <label for="recorded-{{ item.id }}">Date de l’accord</label><input id="recorded-{{ item.id }}" name="recorded_on" type="date" value="{{ today }}" required>
+            <label for="expiry-{{ item.id }}">Expiration éventuelle</label><input id="expiry-{{ item.id }}" name="expires_on" type="date">
+            <label for="basis-{{ item.id }}">Justificatif de l’accord pour ce produit</label><textarea id="basis-{{ item.id }}" name="basis" maxlength="600" rows="2" required></textarea>
+            <label class="checkbox"><input type="checkbox" name="attest" value="true" required> Le destinataire a fourni son numéro et accepté d’être contacté sur WhatsApp à propos de ce produit.</label>
+            <button>Consigner l’accord</button>
+          </form>
+        </details>{% endif %}
+        <details class="results">
+          <summary>Consigner une opposition</summary>
+          <form method="post" action="{{ workspace }}/oppositions" class="results">
+            <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="contact_id" value="{{ item.id }}">
+            <label for="reason-{{ item.id }}">Demande reçue</label><textarea id="reason-{{ item.id }}" name="reason" maxlength="600" rows="2" required></textarea>
+            <button class="secondary">Bloquer les futurs WhatsApp à ce numéro</button>
+          </form>
+        </details>
+      {% endif %}
+    </article>
+    {% else %}<p class="muted">Ajoutez un numéro avec le type WhatsApp dans le carnet.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+<label for="recipient">Numéro WhatsApp</label>
+<select id="recipient" name="contact_id">
+  <option value="0">À sélectionner plus tard</option>
+  {% for item in contacts %}
+    <option value="{{ item.id }}"{% if entered and entered.contact_id == item.id %} selected{% endif %}>{{ item.phone }}{% if item.opposed_at %} · Opposition{% elif not item.revision %} · Accord à documenter{% elif item.expires_on and item.expires_on < today %} · Accord expiré{% endif %}</option>
+  {% endfor %}
+</select>
+<label for="observation">Fait sourcé sur l’organisation</label>
+<select id="observation" name="observation_id" required>
+  <option value="">Choisir une preuve</option>
+  {% for item in observations %}<option value="{{ item.id }}"{% if entered and entered.observation_id == item.id %} selected{% endif %}>{{ item.fact|truncate(125, True) }}</option>{% endfor %}
+</select>
+<label for="capacity">Capacité vérifiée du produit</label>
+<select id="capacity" name="capability_id">
+  <option value="0">Échange exploratoire</option>
+  {% for item in capacities %}<option value="{{ item.id }}"{% if entered and entered.capability_id == item.id %} selected{% endif %}>{{ item.claim }}</option>{% endfor %}
+</select>

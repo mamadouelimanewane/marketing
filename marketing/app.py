@@ -20,6 +20,7 @@ from .prospect_routes import routes as prospect_routes
 from .scanner import scan, ScanError
 from .storage import Storage
 from .strategy import routes as strategy_routes
+from .whatsapp_routes import routes as whatsapp_routes
 
 
 HERE = Path(__file__).resolve().parent
@@ -66,6 +67,7 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(directory_routes(store, render, require_csrf))
     app.include_router(integration_routes(store, render, require_csrf))
     app.include_router(outreach_routes(store, render, require_csrf))
+    app.include_router(whatsapp_routes(store, render, require_csrf))
 
     def product_page(request, product_id, selected_scan=None, error=None, status=200,
                      entered_profile=None, entered_selection=None):

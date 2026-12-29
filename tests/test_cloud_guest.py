@@ -26,7 +26,7 @@ class CloudGuestTests(unittest.TestCase):
             guest = app.vercel_app()
         with TestClient(guest, base_url="https://guest.test") as client:
             self.assertIn("Accéder à la démonstration", client.get("/open").text)
-            for path in ("/pilotage", "/crm", "/contacts", "/integrations", "/integrations/gmail/send"):
+            for path in ("/pilotage", "/crm", "/crm/1/whatsapp", "/contacts", "/integrations", "/integrations/gmail/send"):
                 self.assertEqual(client.get(path).status_code, 404)
             response = client.post("/open", data={"token": "A" * 43})
             self.assertEqual(response.status_code, 404)

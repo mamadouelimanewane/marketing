@@ -28,9 +28,14 @@
     {% endif %}
     <p class="help">Google autorise l’identité et l’envoi. Chaque courriel exige une version approuvée et une confirmation au moment de l’envoi.</p>
   </section>
-  <section class="panel">
+  <section class="panel" id="whatsapp">
     <h2>WhatsApp Business</h2>
-    <p>{{ settings.whatsapp_phone if settings and settings.whatsapp_phone else "Numéro à déclarer dans le carnet" }}</p>
+    <form method="post" action="/integrations/whatsapp/number">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="whatsapp-number">Numéro professionnel</label>
+      <input id="whatsapp-number" name="number" type="tel" value="{{ settings.whatsapp_phone if settings else '' }}" maxlength="24" required>
+      <button class="secondary">Enregistrer le numéro</button>
+    </form>
     {% if whatsapp and settings and whatsapp.verified_number == settings.whatsapp_phone and whatsapp.verified_at %}
     <p class="approved">Compte et numéro vérifiés le {{ whatsapp.verified_at }} UTC.</p>
     {% else %}<p class="muted">Association au compte Meta à vérifier.</p>{% endif %}
@@ -47,7 +52,7 @@
         <button name="action" value="verify">Vérifier le compte et le numéro</button>
       </div>
     </form>
-    <p class="help">La vérification lit l’association du numéro. Les envois WhatsApp passent par des modèles approuvés et une autorisation propre à ce canal.</p>
+    <p class="help">Le parcours manuel est disponible depuis les opportunités. La vérification Meta contrôle l’association du numéro à un compte Cloud API.</p>
   </section>
 </div>
 <section class="panel results">

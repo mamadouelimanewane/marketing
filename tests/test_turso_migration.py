@@ -7,6 +7,7 @@ import libsql
 
 from marketing.storage import Storage
 from marketing.turso_storage import Connection, TursoStorage
+from marketing.whatsapp_storage import initialize as initialize_whatsapp
 from scripts.migrate_turso import migrate
 
 
@@ -47,5 +48,9 @@ class TursoMigrationTests(unittest.TestCase):
             self.assertIsNone(db.execute("SELECT email FROM gmail_connection").fetchone())
         with self.assertRaisesRegex(RuntimeError, "contient déjà des tables"):
             migrate(source.path, target)
+        initialize_whatsapp(target)
+        initialize_whatsapp(target)
+        with target.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM whatsapp_versions").fetchone()[0], 0)
         with source.connect() as db:
             self.assertEqual(db.execute("SELECT refresh_secret FROM gmail_connection").fetchone()[0], b"windows-only")

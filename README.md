@@ -115,7 +115,11 @@ Le carnet regroupe les courriels, numéros et contacts WhatsApp par organisation
 
 ### WhatsApp Business
 
-Déclarez le numéro professionnel dans le carnet, puis renseignez les identifiants de compte et de numéro dans Connexions. La vérification auprès de Meta requiert le jeton autorisé dans MARKETING_WHATSAPP_TOKEN et confirme que le numéro déclaré appartient au compte indiqué. La préparation ne soumet aucun message. L’envoi WhatsApp via le CRM reste à intégrer, avec autorisation propre au canal, modèle approuvé et confirmation humaine de l’envoi. [WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
+Déclarez votre numéro professionnel dans **Connexions → WhatsApp Business**. Pour démarrer avec Appeldoffres au Sénégal, ouvrez une opportunité de ce produit auprès d’un prospect sénégalais, puis sélectionnez **WhatsApp Business**. Ajoutez au carnet un numéro fourni par le prospect et consignez son accord pour ce produit. Le premier message et les relances utilisent un fait sourcé sur le prospect et, si elle est sélectionnée, une capacité approuvée du produit. Une opposition bloque le numéro pour tous les produits sur ce canal.
+
+Validez la version exacte, puis confirmez la préparation de l’envoi. Ouvrez la conversation depuis l’écran de confirmation, vérifiez le compte expéditeur dans WhatsApp Business et envoyez le texte vous-même. Revenez dans Torodo pour consigner le premier contact ou la relance. Une modification du brouillon ou de l’accord exige une nouvelle validation. [Aide WhatsApp sur les liens de conversation](https://faq.whatsapp.com/5913398998672934) · [Politique de messagerie WhatsApp Business](https://www.whatsapp.com/legal/business-policy/)
+
+Pour vérifier le rattachement du numéro à la Cloud API, renseignez l’identifiant du compte WhatsApp Business, celui du numéro et le jeton Meta dans `MARKETING_WHATSAPP_TOKEN`. Le parcours manuel fonctionne avec votre session WhatsApp Business. [WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
 
 ## Vérification
 

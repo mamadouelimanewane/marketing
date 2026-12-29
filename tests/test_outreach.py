@@ -167,3 +167,55 @@ class OutreachTests(unittest.TestCase):
         self.post("/products/1/evidence/1", action="approve", claim="Une capacité différente")
         self.assertIn("La capacité citée a changé", self.review(draft, "export").text)
         self.assertEqual(self.review(draft, "sent", attest=True).status_code, 409)
+
+    def test_whatsapp_requires_permission_current_version_and_manual_handoff(self):
+        path = "/crm/1/whatsapp"
+        self.post("/contacts/channels", sender_email="gmail@example.test")
+        self.post("/integrations/whatsapp/number", number="+221700000010")
+        self.assertIn("gmail@example.test", self.client.get("/contacts").text)
+        for prospect, number in ((1, "+221700000020"), (2, "+221700000030")):
+            self.post("/contacts", prospect_id=prospect, channel="whatsapp", address=number, source_note="Fiche de test.")
+        fields = {"contact_id": 1, "observation_id": 1, "capability_id": 1}
+        self.assertEqual(self.post(path + "/drafts", kind="intro", **{**fields, "contact_id": 2}).status_code, 400)
+        self.assertEqual(self.post(path + "/drafts", kind="followup", **fields).status_code, 400)
+        generated = self.post(path + "/drafts", kind="intro", **fields)
+        draft = generated.url.path
+        self.assertEqual(self.post(path + "/drafts", kind="intro", **fields).url.path, draft)
+        self.assertIn("Société Démo", generated.text)
+        self.assertIn("Appeldoffres", generated.text)
+        self.assertIn("publication de 2023", generated.text)
+        self.assertIn("https://arcop.sn/resultat-a", generated.text)
+
+        def review(action, version=1, attest=True):
+            return self.post(draft + "/review", action=action, version_id=version, attest=attest)
+
+        self.assertEqual(review("approve").status_code, 409)
+        self.assertEqual(review("sent").status_code, 409)
+        permission = {"contact_id": 1, "recorded_on": self.today, "basis": "Accord WhatsApp donné à propos d’Appeldoffres."}
+        self.assertEqual(self.post(path + "/permissions", **permission).status_code, 400)
+        self.assertEqual(self.post(path + "/permissions", **permission, attest=True).status_code, 200)
+        self.assertEqual(review("open").status_code, 409)
+        self.assertEqual(review("approve", attest=False).status_code, 409)
+        self.assertEqual(review("approve").status_code, 200)
+        self.assertEqual(self.post(draft + "/edit", version_id=1, body="Bonjour, échange Appeldoffres à Dakar ?", **fields).status_code, 200)
+        self.assertEqual(review("open").status_code, 409)
+        self.assertEqual(review("open", version=2).status_code, 409)
+        self.assertEqual(review("approve", version=2).status_code, 200)
+        self.post(path + "/permissions", **permission, attest=True)
+        self.assertEqual(review("open", version=2).status_code, 409)
+        self.assertEqual(review("approve", version=2).status_code, 200)
+        self.assertEqual(review("open", version=2, attest=False).status_code, 409)
+        handoff = review("open", version=2)
+        self.assertIn('href="https://wa.me/221700000020?text=Bonjour%2C+', handoff.text)
+        self.assertNotIn("Envoi manuel consigné", handoff.text)
+        self.assertEqual(review("open", version=2).status_code, 409)
+        self.assertIn("Envoi manuel consigné", review("sent", version=2).text)
+        self.assertEqual(review("sent", version=2).status_code, 409)
+        self.assertIn("Contacté", self.client.get("/crm/1").text)
+
+        followup = self.post(path + "/drafts", kind="followup", **fields).url.path
+        self.assertEqual(self.post(followup + "/review", action="approve", version_id=3, attest=True).status_code, 200)
+        self.post(path + "/oppositions", contact_id=1, reason="Le destinataire a demandé l’arrêt.")
+        blocked = self.post(followup + "/review", action="open", version_id=3, attest=True)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertNotIn('href="https://wa.me/', blocked.text)

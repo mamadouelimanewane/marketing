@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Brouillon WhatsApp · {{ context.product_name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ workspace }}">← Brouillons WhatsApp</a>
+<h1>{{ kinds[version.kind] }} WhatsApp</h1>
+<p class="page-intro">{{ context.product_name }} · {{ context.prospect_name }} · Version {{ version.number }}</p>
+<div class="layout detail">
+  <section class="panel">
+    <h2>Message et validation</h2>
+    <p>De {{ version.sender if version.opened_at else (sender or 'Numéro à déclarer') }} vers {{ version.recipient if version.opened_at else (contact.phone if contact else 'Destinataire à choisir') }}</p>
+    <pre class="draft-body">{{ version.body }}</pre>
+    {% if observation %}<p><a href="{{ observation.url }}" rel="noopener noreferrer" target="_blank">Vérifier la preuve chez {{ observation.source_name }}</a></p>{% endif %}
+    {% if version.capability_claim %}<p class="muted">Capacité approuvée · {{ version.capability_claim }}</p>{% endif %}
+    {% if version.sent_at %}
+      <p class="approved">Envoi manuel consigné le {{ version.sent_at }} UTC.</p>
+    {% else %}
+      {% if issue and not version.opened_at %}<p class="alert">{{ issue }} <a href="{{ workspace }}#accords">Voir les accords et coordonnées</a></p>{% endif %}
+      {% if version.opened_at %}
+        <p class="help">Consignez l’envoi une fois le texte exact envoyé depuis votre compte professionnel.</p>
+        {% set action, check, button = 'sent', 'J’ai envoyé ce texte exact à ce numéro depuis le compte affiché.', 'Consigner l’envoi manuel' %}
+      {% elif approved %}
+        {% set action, check, button = 'open', 'Je confirme la préparation de cet envoi au numéro affiché depuis mon compte professionnel.', 'Préparer l’ouverture de WhatsApp' %}
+      {% elif not issue %}
+        {% set action, check, button = 'approve', 'Je valide le texte exact, le destinataire et le numéro expéditeur affichés.', 'Valider cette version' %}
+      {% endif %}
+      {% if action %}
+        <form method="post" action="{{ draft }}/review">
+          <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+          <label class="checkbox"><input type="checkbox" name="attest" value="true" required>{{ check }}</label>
+          <button name="action" value="{{ action }}">{{ button }}</button>
+        </form>
+      {% endif %}
+      {% if version.approved_at %}
+        <form method="post" action="{{ draft }}/review" class="results">
+          <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+          <label class="checkbox"><input type="checkbox" name="attest" value="true" required>Je confirme que cette version n’a pas été envoyée.</label>
+          <button class="secondary" name="action" value="cancel">Annuler la validation</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </section>
+  {% if not closed and not version.sent_at and not version.opened_at %}
+  <section class="panel">
+    <h2>Modifier le brouillon</h2>
+    <p class="help">L’enregistrement crée une version à valider.</p>
+    <form method="post" action="{{ draft }}/edit">
+      <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
+      {% include "whatsapp_fields.html" %}
+      <label for="body">Texte WhatsApp</label><textarea id="body" name="body" maxlength="1600" rows="10" required>{{ entered.body }}</textarea>
+      <button class="secondary">Enregistrer cette version</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
