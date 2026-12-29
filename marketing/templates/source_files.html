@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Annuaires fournis · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/sources">← Registre des sources</a>
+<h1>Annuaires fournis</h1>
+<p class="help">Recherchez une organisation pour retrouver le fichier, l’onglet, la ligne et la publication indiquée. Une inscription constitue une piste à vérifier.</p>
+<form class="panel filters" method="get" action="/sources/fichiers" aria-label="Rechercher dans les annuaires">
+  <div><label for="q">Nom de l’organisation</label><input id="q" name="q" value="{{ q }}" maxlength="150"></div>
+  <div><label for="sector">Secteur ou activité</label><input id="sector" name="sector" value="{{ sector }}" maxlength="150"></div>
+  <div><label for="country">Pays</label><select id="country" name="country"><option value="">Tous</option>
+  {% for code, name in countries.items() %}<option value="{{ code }}"{% if code == country %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></div>
+  <button>Rechercher</button>
+</form>
+{% if q or sector or country %}
+<section class="stack results" aria-label="Résultats">
+  {% for group in groups %}
+  <article class="panel">
+    <h2>{{ group[0].name }}</h2>
+    <p class="muted">{{ countries.get(group[0].country, "Multizone") }}{% if group[0].sector %} · {{ group[0].sector }}{% endif %}</p>
+    <ul>
+    {% for row in group %}
+      <li><a href="#fichier-{{ row.document_id }}">{{ row.filename }}</a>{% if row.section %} · {{ row.section }}{% endif %} · ligne {{ row.line }}{% if row.url %} · <a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">Publication indiquée</a>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </article>
+  {% else %}
+  <p class="muted">Aucune organisation pour cette recherche.</p>
+  {% endfor %}
+  <nav aria-label="Pages de résultats" class="inline-links">
+    {% if page > 1 %}<a href="?{{ filters }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?{{ filters }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+  </nav>
+</section>
+{% endif %}
+<section class="panel results">
+  <h2>Fichiers référencés</h2>
+  {% for item in documents %}
+  <article class="observation" id="fichier-{{ item.id }}">
+    <h3>{{ item.name }}</h3>
+    <p class="muted">{{ item.entry_count }} entrées indexées · {{ item.indexed_at }}{% if imported == item.id %} · Index disponible{% endif %}</p>
+  </article>
+  {% else %}<p class="muted">Aucun fichier référencé.</p>{% endfor %}
+</section>
+{% endblock %}
