@@ -1,35 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Brouillons · Torodo{% endblock %}
 {% block content %}
-<div class="page-heading"><h1>Brouillons commerciaux</h1><a class="button-link" href="/crm">Ouvrir une opportunité</a></div>
-<p class="page-intro">Consultez le destinataire, les preuves et le texte avant de valider une version.</p>
-<form class="panel filters" method="get" action="/campaigns" aria-label="Filtrer les brouillons">
-  <div><label for="product">Produit</label><select id="product" name="product">
-    <option value="0">Tous</option>
-    {% for product in products %}<option value="{{ product.id }}"{% if product.id == selected_product %} selected{% endif %}>{{ product.name }}</option>{% endfor %}
-  </select></div>
-  <button>Filtrer</button>
-</form>
-<section class="panel results">
+<div class="page-heading record-heading">
+  <div><h1>Brouillons commerciaux</h1><p class="page-intro">Retrouvez les courriels à relire, les validations et les envois consignés.</p></div>
+  <a class="button-link" href="/entreprises?product={{ selected_product }}">Prospecter</a>
+</div>
+<section class="panel">
+  <div class="list-controls">
+    <nav class="filter-tabs" aria-label="État des brouillons">
+    {% for key, item in queue_states.items() %}
+      <a href="/campaigns?product={{ selected_product }}&amp;state={{ key }}"{% if key == state %} aria-current="page"{% endif %}>{{ item[0] }}</a>
+    {% endfor %}
+    </nav>
+    <form class="filters compact-filter" method="get" action="/campaigns" aria-label="Filtrer les brouillons par produit">
+      <input type="hidden" name="state" value="{{ state }}">
+      <div><label class="sr-only" for="product">Produit</label><select id="product" name="product">
+        <option value="0">Tous les produits</option>
+        {% for product in products %}<option value="{{ product.id }}"{% if product.id == selected_product %} selected{% endif %}>{{ product.name }}</option>{% endfor %}
+      </select></div>
+      <button class="secondary">Afficher</button>
+    </form>
+  </div>
   {% if drafts %}
-  <div class="table-wrap" role="region" aria-label="Tableau des brouillons" tabindex="0"><table>
-    <thead><tr><th>Brouillon</th><th>Organisation et produit</th><th>Type</th><th>État</th></tr></thead>
-    <tbody>
+  <div class="table-wrap record-table" role="region" aria-label="Tableau des brouillons" tabindex="0"><table role="table">
+    <thead><tr role="row"><th scope="col">Brouillon</th><th scope="col">Organisation et produit</th><th scope="col">Type</th><th scope="col">État</th></tr></thead>
+    <tbody role="rowgroup">
     {% for draft in drafts %}
-      <tr><td><a href="/crm/{{ draft.opportunity_id }}/outreach/{{ draft.id }}">{{ draft.subject }}</a>
+      <tr role="row"><td role="cell"><a href="/crm/{{ draft.opportunity_id }}/outreach/{{ draft.id }}">{{ draft.subject }}</a>
         <br><small>Version {{ draft.number }}</small></td>
-      <td>{{ draft.prospect_name }}<br><small>{{ draft.product_name }}</small></td>
-      <td>{{ kinds[draft.kind] }}</td>
-      <td>{% if draft.sent_at %}<span class="tag neutral">Envoi consigné</span>{% elif draft.reviewed_at %}<span class="tag">Validation enregistrée</span>{% else %}<span class="tag pending">À valider</span>{% endif %}</td></tr>
+      <td role="cell" data-label="Prospect"><div>{{ draft.prospect_name }}<br><small>{{ draft.product_name }}</small></div></td>
+      <td role="cell" data-label="Type">{{ kinds[draft.kind] }}</td>
+      <td role="cell" data-label="État">{% if draft.sent_at %}<span class="tag neutral">Envoi consigné</span>{% elif draft.reviewed_at %}<span class="tag">Validation enregistrée</span>{% else %}<span class="tag pending">À valider</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}<p class="muted">Préparez un premier contact ou une relance depuis une opportunité.</p>{% endif %}
+  {% else %}<div class="empty-state"><p>Aucun brouillon pour cette sélection.</p>{% if state != 'all' %}<a href="/campaigns?product={{ selected_product }}">Voir tous les états</a>{% else %}<a href="/entreprises?product={{ selected_product }}">Trouver une entreprise</a>{% endif %}</div>{% endif %}
   {% if page > 1 or more %}
     <nav class="inline-links pagination" aria-label="Pages des brouillons">
-      {% if page > 1 %}<a href="?product={{ selected_product }}&amp;page={{ page - 1 }}">← Précédent</a>{% endif %}
+      {% if page > 1 %}<a href="?product={{ selected_product }}&amp;state={{ state }}&amp;page={{ page - 1 }}">← Précédent</a>{% endif %}
       <span>Page {{ page }}</span>
-      {% if more %}<a href="?product={{ selected_product }}&amp;page={{ page + 1 }}">Suivant →</a>{% endif %}
+      {% if more %}<a href="?product={{ selected_product }}&amp;state={{ state }}&amp;page={{ page + 1 }}">Suivant →</a>{% endif %}
     </nav>
   {% endif %}
 </section>

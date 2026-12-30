@@ -20,6 +20,8 @@
       <p>{{ record.closure_note }}</p>
       <p class="muted">Clôturée le {{ record.closed_at }} UTC.</p>
     {% endif %}
+    <details class="choice-disclosure results"{% if error %} open{% endif %}>
+      <summary>Changer d’étape</summary>
     <form method="post" action="/crm/{{ record.id }}/stage">
       <input type="hidden" name="token" value="{{ csrf }}">
       <input type="hidden" name="revision" value="{{ record.stage_revision }}">
@@ -32,13 +34,14 @@
       <p id="stage-help" class="help">Précisez le résultat de la vente ou le motif de perte à la clôture.</p>
       <button>Mettre à jour l’étape</button>
     </form>
+    </details>
   </section>
   <section class="panel" id="actions">
     <h2>Prochaines actions</h2>
     {% if closed %}<p class="muted">Opportunité clôturée. Les actions ouvertes sont suspendues.</p>{% endif %}
     {% for task in tasks %}
-      <article class="observation">
-        <h3>{{ task.title }}</h3>
+      {% if task.completed_at %}<details class="observation"><summary>{{ task.title }} · effectuée</summary>
+      {% else %}<article class="observation"><h3>{{ task.title }}</h3>{% endif %}
         <p class="muted">{{ task_types[task.kind] }} · {{ task.due_on }}{% if task.completed_at %} · Effectuée le {{ task.completed_at }} UTC{% elif task.due_on < today and not closed %} · En retard{% endif %}</p>
         {% if not task.completed_at and not closed %}
           <form action="/crm/{{ record.id }}/tasks/{{ task.id }}" method="post">
@@ -49,7 +52,7 @@
             <button class="secondary" name="action" value="complete" formnovalidate>Marquer effectuée</button></div>
           </form>
         {% endif %}
-      </article>
+      {% if task.completed_at %}</details>{% else %}</article>{% endif %}
     {% else %}<p class="muted">Aucune action planifiée.</p>{% endfor %}
     {% if not closed %}
     <details class="results">

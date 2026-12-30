@@ -123,6 +123,31 @@ class OutreachTests(unittest.TestCase):
         self.post(self.workspace + "/oppositions", email="nouveau@example.test", reason="Opposition antérieure.")
         self.assertEqual(self.permission(email="nouveau@example.test").status_code, 400)
 
+    def test_draft_permissions_return_to_review_and_queue_filters_by_state(self):
+        draft = self.generate(contact_id=0).url.path
+        pending = "/campaigns?product=1&state=pending"
+        reviewed = "/campaigns?product=1&state=reviewed"
+        self.assertIn(f'href="{draft}"', self.client.get(pending).text)
+        self.assertNotIn(f'href="{draft}"', self.client.get(reviewed).text)
+        self.assertEqual(self.client.get("/campaigns?state=unknown").status_code, 400)
+        self.assertEqual(self.permission(draft_id=9999).status_code, 404)
+        invalid = self.permission(draft_id=1, recorded_on="1900")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn("Indiquez une date valide.", invalid.text)
+
+        saved = self.permission(draft_id=1)
+        self.assertEqual(saved.url.path, draft)
+        self.assertIn("Autorisation enregistrée pour Appeldoffres", saved.text)
+        self.assertIn("Choisir le destinataire", saved.text)
+        self.assertNotIn('action="/integrations/gmail/send"', saved.text)
+        self.assertEqual(self.review(draft, "approve", attest=True).status_code, 409)
+        self.post(draft + "/edit", version_id=1, subject="Introduction", body="Un échange ?",
+                  contact_id=1, observation_id=1)
+        self.assertEqual(self.review(draft, "approve", version_id=2).status_code, 400)
+        self.assertEqual(self.review(draft, "approve", version_id=2, attest=True).status_code, 200)
+        self.assertNotIn(f'href="{draft}"', self.client.get(pending).text)
+        self.assertIn(f'href="{draft}"', self.client.get(reviewed).text)
+
     def test_pilotage_counts_recorded_events_once_and_filters_by_product(self):
         self.permission()
         draft = self.generate().url.path

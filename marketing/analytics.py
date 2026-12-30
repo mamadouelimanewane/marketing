@@ -2,7 +2,7 @@ from datetime import date
 
 from .crm_storage import CLOSED, REPLY_ACTIVITY
 from .demo_storage import now_epoch
-from .outreach_storage import LIST as DRAFT_LIST
+from .outreach_storage import LIST as DRAFT_LIST, PENDING_DRAFT
 from .source_catalogue import COUNTRIES
 
 
@@ -89,11 +89,8 @@ def daily_work(store, crm, product):
         key=lambda row: (-row["score"], row["next_due"] or "9999-12-31", row["id"]),
     )
     with store.connect() as db:
-        drafts = db.execute("SELECT queue.*, COUNT(*) OVER () AS queue_total FROM (" + DRAFT_LIST + """
-            WHERE (:product = 0 OR o.product_id = :product) AND o.stage NOT IN ('won', 'lost')
-                AND s.draft_id IS NULL AND r.id IS NULL AND NOT EXISTS (
-                    SELECT 1 FROM gmail_attempts g WHERE g.draft_id = d.id AND g.state IN ('pending', 'uncertain')
-                )
+        drafts = db.execute("SELECT queue.*, COUNT(*) OVER () AS queue_total FROM (" + DRAFT_LIST + f"""
+            WHERE (:product = 0 OR o.product_id = :product) AND ({PENDING_DRAFT})
             ) AS queue ORDER BY queue.written_at, queue.id LIMIT 5
         """, {"product": product}).fetchall()
         demos = db.execute("""

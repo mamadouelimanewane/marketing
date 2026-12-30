@@ -1,0 +1,18 @@
+<form method="post" action="/crm/{{ context.id }}/outreach/permissions" class="results">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  {% if version %}<input type="hidden" name="draft_id" value="{{ version.draft_id }}">{% endif %}
+  <label for="permission-email">Adresse professionnelle</label>
+  <input type="email" id="permission-email" name="email" maxlength="254" required value="{{ permission_fields.email if permission_fields else (contact.email if contact else '') }}">
+  <label for="permission-kind">Origine de l’autorisation</label>
+  <select id="permission-kind" name="kind">
+    {% for code, label in permission_types.items() %}<option value="{{ code }}"{% if permission_fields and permission_fields.kind == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <div class="form-grid">
+    <div><label for="recorded-on">Date de l’accord</label><input type="date" id="recorded-on" name="recorded_on" value="{{ permission_fields.recorded_on if permission_fields else today }}" max="{{ today }}" required></div>
+    <div><label for="expires-on">Expiration (facultatif)</label><input type="date" id="expires-on" name="expires_on" value="{{ permission_fields.expires_on if permission_fields else '' }}"></div>
+  </div>
+  <label for="permission-basis">Référence de l’accord</label>
+  <textarea id="permission-basis" name="basis" maxlength="600" rows="2" required aria-describedby="permission-help">{{ permission_fields.basis if permission_fields else '' }}</textarea>
+  <p id="permission-help" class="help">Indiquez où retrouver la preuve de l’accord pour ce produit. Une adresse publiée ne constitue pas un accord.</p>
+  <button>Enregistrer l’autorisation</button>
+</form>

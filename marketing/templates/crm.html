@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Pipeline · Torodo{% endblock %}
 {% block content %}
-<div class="page-heading"><h1>Pipeline commercial</h1><a class="button-link" href="/prospects">Choisir un prospect</a></div>
+<div class="page-heading record-heading">
+  <div><h1>Pipeline commercial</h1><p class="page-intro">Suivez les opportunités, les échéances et les relances.</p></div>
+  <div class="inline-links"><a class="button-link" href="/entreprises?product={{ selected_product }}">Prospecter</a><a class="utility-link" href="/prospects">Voir les prospects</a></div>
+</div>
 <form class="panel filters" method="get" action="/crm" aria-label="Filtrer le pipeline">
   <div><label for="product">Produit</label><select id="product" name="product"><option value="0">Tous</option>
     {% for item in products %}<option value="{{ item.id }}"{% if item.id == selected_product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
@@ -16,22 +19,26 @@
     <a href="#actions-pipeline">Actions dues et relances <span class="tag{% if due %} pending{% else %} neutral{% endif %}">{{ due|length }}</span></a>
   </div>
   {% if records %}
-  <div class="table-wrap" role="region" aria-label="Tableau des opportunités" tabindex="0"><table>
-    <thead><tr><th>Organisation</th><th>Produit et profil</th><th>Étape</th><th>Score</th><th>Démos activées</th><th>Prochaine action</th></tr></thead>
-    <tbody>
+  <div class="table-wrap record-table" role="region" aria-label="Tableau des opportunités" tabindex="0"><table role="table">
+    <thead><tr role="row"><th scope="col">Organisation</th><th scope="col">Produit et profil</th><th scope="col">Étape</th><th scope="col">Score</th><th scope="col">Démos activées</th><th scope="col">Prochaine action</th></tr></thead>
+    <tbody role="rowgroup">
     {% for row in records %}
-      <tr><td><a href="/crm/{{ row.id }}">{{ row.prospect_name }}</a><br><small>{{ countries[row.country] }}</small></td>
-        <td>{{ row.product_name }}<br><small>{{ row.profile_name }}</small></td>
-        <td><span class="tag {{ 'pending' if row.stage == 'review' else 'neutral' if row.stage in closed and row.stage != 'won' else '' }}">{{ stages[row.stage] }}</span></td>
-        <td>{{ row.score }}/100</td><td><a href="/crm/{{ row.id }}/demos">{{ row.demos_activated }}</a></td>
-        <td>{% if row.stage in closed %}Clôturée{% elif row.next_title %}
+      <tr role="row"><td role="cell"><a href="/crm/{{ row.id }}">{{ row.prospect_name }}</a><br><small>{{ countries[row.country] }}</small></td>
+        <td role="cell" data-label="Produit"><div>{{ row.product_name }}<br><small>{{ row.profile_name }}</small></div></td>
+        <td role="cell" data-label="Étape"><span class="tag {{ 'pending' if row.stage == 'review' else 'neutral' if row.stage in closed and row.stage != 'won' else '' }}">{{ stages[row.stage] }}</span></td>
+        <td role="cell" data-label="Score">{{ row.score }}/100</td><td role="cell" data-label="Démos actives"><a href="/crm/{{ row.id }}/demos">{{ row.demos_activated }}</a></td>
+        <td role="cell" data-label="Action">{% if row.stage in closed %}Clôturée{% elif row.next_title %}<div>
             {{ row.next_title }}<br><small>{{ row.next_due }} · {{ task_types[row.next_kind] }}</small>
+          </div>
           {% else %}<a href="/crm/{{ row.id }}#actions">À planifier</a>{% endif %}
         </td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}<p class="muted">Ouvrez une opportunité depuis une organisation et choisissez le produit et le profil concernés.</p>{% endif %}
+  {% else %}<div class="empty-state"><p>Aucune opportunité pour cette sélection.</p>
+    {% if selected_stage %}<a href="/crm?product={{ selected_product }}">Voir toutes les étapes</a>
+    {% else %}<a href="/entreprises?product={{ selected_product }}">Trouver une entreprise</a>{% endif %}
+  </div>{% endif %}
 </section>
 <section class="panel results" id="actions-pipeline">
   <h2>Actions dues et relances</h2>

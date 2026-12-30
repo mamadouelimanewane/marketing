@@ -76,22 +76,7 @@
     {% endfor %}
     <details class="results"{% if not contacts %} open{% endif %}>
       <summary>Enregistrer une autorisation pour {{ context.product_name }}</summary>
-      <form method="post" action="/crm/{{ context.id }}/outreach/permissions" class="results">
-        <input type="hidden" name="token" value="{{ csrf }}">
-        <label for="email">Adresse professionnelle</label><input type="email" id="email" name="email" maxlength="254" required>
-        <label for="permission-kind">Origine de l’autorisation</label>
-        <select id="permission-kind" name="kind">
-          {% for code, label in permission_types.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-        </select>
-        <div class="form-grid">
-          <div><label for="recorded-on">Date du justificatif</label><input type="date" id="recorded-on" name="recorded_on" value="{{ today }}" max="{{ today }}" required></div>
-          <div><label for="expires-on">Expiration, si applicable</label><input type="date" id="expires-on" name="expires_on"></div>
-        </div>
-        <label for="basis">Référence du consentement ou de la demande</label>
-        <textarea id="basis" name="basis" maxlength="600" rows="2" required aria-describedby="permission-help"></textarea>
-        <p id="permission-help" class="help">Indiquez où retrouver la preuve de l’accord pour ce produit. Une adresse publiée ne constitue pas un accord.</p>
-        <button>Enregistrer l’autorisation</button>
-      </form>
+      {% include "permission_form.html" %}
     </details>
     <details class="results">
       <summary>Consigner une opposition</summary>

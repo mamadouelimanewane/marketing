@@ -86,6 +86,17 @@ LIST = """
     ) AND r.revoked_at IS NULL
     LEFT JOIN outreach_sends s ON s.draft_id = d.id
 """
+PENDING_DRAFT = """
+    o.stage NOT IN ('won', 'lost') AND s.draft_id IS NULL AND r.id IS NULL AND NOT EXISTS (
+        SELECT 1 FROM gmail_attempts g WHERE g.draft_id = d.id AND g.state IN ('pending', 'uncertain')
+    )
+"""
+QUEUE_STATES = {
+    "all": ("Tous", "1"),
+    "pending": ("À valider", PENDING_DRAFT),
+    "reviewed": ("Validation enregistrée", "s.draft_id IS NULL AND r.id IS NOT NULL"),
+    "sent": ("Envois consignés", "s.draft_id IS NOT NULL"),
+}
 
 
 class OutreachProblem(ValueError):
@@ -234,10 +245,11 @@ class OutreachStorage:
     def __init__(self, store):
         self.store = store
 
-    def queue(self, product_id, page):
+    def queue(self, product_id, page, state="all"):
+        _, predicate = QUEUE_STATES[state]
         with self.store.connect() as db:
-            rows = db.execute(LIST + """
-                WHERE (? = 0 OR o.product_id = ?) ORDER BY d.id DESC LIMIT 51 OFFSET ?
+            rows = db.execute(LIST + f"""
+                WHERE (? = 0 OR o.product_id = ?) AND ({predicate}) ORDER BY d.id DESC LIMIT 51 OFFSET ?
             """, (product_id, product_id, (page - 1) * 50)).fetchall()
         return rows[:50], len(rows) > 50
 

@@ -2,17 +2,19 @@
 {% block title %}{{ company.name }} · Base entreprises{% endblock %}
 {% block content %}
 <a class="back" href="/entreprises?{{ selection }}">← Base entreprises</a>
-<h1>{{ company.name }}</h1>
-<p class="page-intro">{{ countries.get(company.country, "Multizone") }}{% if company.sector %} · {{ company.sector }}{% endif %}</p>
+<div class="page-heading record-heading">
+  <div><h1>{{ company.name }}</h1><p class="page-intro">{{ countries.get(company.country, "Multizone") }}{% if company.sector %} · {{ company.sector }}{% endif %}</p></div>
+  {% if company.prospect_id %}<a class="button-link secondary" href="/prospects/{{ company.prospect_id }}">Ouvrir le prospect CRM</a>{% endif %}
+</div>
+<div class="layout company-layout">
 <section class="panel" id="prospection">
   <div class="card-heading">
     <h2>Prospection</h2>
     {% if selected_product %}<span class="tag">{{ selected_product.name }}</span>{% endif %}
   </div>
-  {% if error %}<p role="alert" class="alert">{{ error }}</p>{% endif %}
   {% if added %}<p role="status" class="approved">Prospect associé au CRM.</p>{% endif %}
-  {% if company.prospect_id %}
-    <p><a href="/prospects/{{ company.prospect_id }}">Ouvrir le prospect CRM · {{ company.prospect_name }}</a>{% if not company.country %} · {{ countries[company.prospect_country] }}{% endif %}</p>
+  {% if company.prospect_country and not company.country %}
+    <p class="muted">Pays du prospect CRM · {{ countries[company.prospect_country] }}</p>
   {% endif %}
   {% if opportunity %}
     <p><a href="/crm/{{ opportunity.id }}">Voir l’opportunité</a> · {{ opportunity.profile_name }}</p>
@@ -22,7 +24,8 @@
   {% elif closed %}
     <p class="muted">L’opportunité de ce produit est clôturée.</p>
   {% endif %}
-  {% if not selected_product %}
+  <details class="choice-disclosure results"{% if not selected_product %} open{% endif %}>
+    <summary>{{ 'Changer de produit' if selected_product else 'Choisir un produit' }}</summary>
     <form class="filters" method="get" action="/entreprises/{{ company.id }}">
       {% for key, value in state.items() if key != 'product' %}
         <input type="hidden" name="{{ key }}" value="{{ value }}">
@@ -31,12 +34,12 @@
         <label for="company-product">Produit à présenter</label>
         <select id="company-product" name="product" required>
           <option value="">Choisir un produit</option>
-          {% for item in products %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
+          {% for item in products %}<option value="{{ item.id }}"{% if item.id == state.product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
         </select>
       </div>
       <button class="secondary">Choisir</button>
     </form>
-  {% endif %}
+  </details>
   {% if not company.prospect_id or (selected_product and not draft and not closed) %}
     <form method="post" action="/entreprises/{{ company.id }}/prospect?{{ selection }}" class="results">
       <input type="hidden" name="token" value="{{ csrf }}">
@@ -46,17 +49,11 @@
           {% for code, label in countries.items() %}<option value="{{ code }}"{% if entered.country == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
       {% endif %}
-      {% if not company.prospect_id and prospects %}
-        <details{% if error %} open{% endif %}>
-          <summary>Associer une fiche CRM existante</summary>
-          <label for="directory-prospect">Fiche prospect à associer</label><select id="directory-prospect" name="prospect_id">
-            <option value="0">Retrouver par nom exact ou créer une fiche</option>
-            {% for prospect in prospects %}<option value="{{ prospect.id }}"{% if entered.prospect_id == prospect.id %} selected{% endif %}>{{ prospect.name }}</option>{% endfor %}
-          </select>
-        </details>
-      {% endif %}
       {% if selected_product %}
-        {% if profiles %}
+        {% if profiles|length == 1 %}
+          <input type="hidden" name="profile_id" value="{{ profiles[0].id }}">
+          <p class="help">Profil client · {{ profiles[0].name }}</p>
+        {% elif profiles %}
           <label for="directory-profile">Profil client pour le brouillon</label>
           <select id="directory-profile" name="profile_id">
             {% for profile in profiles %}<option value="{{ profile.id }}"{% if entered.profile_id == profile.id %} selected{% endif %}>{{ profile.name }}</option>{% endfor %}
@@ -64,17 +61,28 @@
         {% elif not opportunity and (company.country or company.prospect_country) %}
           <p class="help">Aucun profil client pour ce produit dans ce pays. Le brouillon utilisera un profil exploratoire.</p>
         {% endif %}
-        {% if capacities %}
-          <label for="directory-capability">Fonctionnalité approuvée à citer</label>
-          <select id="directory-capability" name="capability_id">
-            <option value="0">Demander un échange exploratoire</option>
-            {% for capacity in capacities %}<option value="{{ capacity.id }}"{% if entered.capability_id == capacity.id %} selected{% endif %}>{{ capacity.claim }}</option>{% endfor %}
-          </select>
-        {% endif %}
         {% if proof %}
-          <p class="help">Le brouillon s’appuie sur la <a href="#ligne-{{ proof.document_id }}-{{ proof.line }}">ligne {{ proof.line }} de l’annuaire</a>{% if proof.sector %} · {{ proof.sector }}{% endif %}.
+          <p class="help">Le brouillon s’appuie sur la <a href="#ligne-{{ proof.document_id }}-{{ proof.line }}" data-reveal>ligne {{ proof.line }} de l’annuaire</a>{% if proof.sector %} · {{ proof.sector }}{% endif %}.
             Le destinataire et son accord se renseignent séparément.</p>
         {% endif %}
+      {% endif %}
+      {% if (not company.prospect_id and prospects) or (selected_product and capacities) %}
+        <details class="choice-disclosure"{% if error %} open{% endif %}>
+          <summary>Options de préparation</summary>
+          {% if not company.prospect_id and prospects %}
+            <label for="directory-prospect">Fiche CRM à associer</label><select id="directory-prospect" name="prospect_id">
+              <option value="0">Retrouver par nom exact ou créer une fiche</option>
+              {% for prospect in prospects %}<option value="{{ prospect.id }}"{% if entered.prospect_id == prospect.id %} selected{% endif %}>{{ prospect.name }}</option>{% endfor %}
+            </select>
+          {% endif %}
+          {% if selected_product and capacities %}
+            <label for="directory-capability">Fonctionnalité approuvée à citer</label>
+            <select id="directory-capability" name="capability_id">
+              <option value="0">Demander un échange exploratoire</option>
+              {% for capacity in capacities %}<option value="{{ capacity.id }}"{% if entered.capability_id == capacity.id %} selected{% endif %}>{{ capacity.claim }}</option>{% endfor %}
+            </select>
+          {% endif %}
+        </details>
       {% endif %}
       <div class="inline-links">
         {% if selected_product %}
@@ -87,13 +95,13 @@
     </form>
   {% endif %}
 </section>
-<section class="panel results">
-  <h2>Informations déclarées dans les fichiers</h2>
-  <p class="help">Le fichier indique la disponibilité et la fiabilité des coordonnées. Une autorisation de contact se documente dans Torodo avant tout envoi.</p>
+<section class="panel">
+  <h2>Coordonnées et sources</h2>
+  <p class="help">Coordonnées déclarées dans l’annuaire. L’accord doit être documenté avant tout envoi.</p>
   {% for row in rows %}
-  <article class="observation" id="ligne-{{ row.document_id }}-{{ row.line }}">
-    <h3><a href="/sources/fichiers#fichier-{{ row.document_id }}">{{ row.filename }}</a></h3>
-    <p class="muted">{{ row.section }} · Ligne {{ row.line }}</p>
+  <details class="observation source-record" id="ligne-{{ row.document_id }}-{{ row.line }}"{% if loop.first %} open{% endif %}>
+    <summary>{{ row.section ~ ' · ' if row.section else '' }}Ligne {{ row.line }}</summary>
+    <p class="muted"><a href="/sources/fichiers#fichier-{{ row.document_id }}">{{ row.filename }}</a></p>
     <dl class="details">
       {% if row.sector %}<dt>Secteur déclaré</dt><dd>{{ row.sector }}</dd>{% endif %}
       {% for key, label in fields.items() if key in row.fields %}
@@ -102,7 +110,8 @@
       <dt>{{ label }}</dt><dd>{% if url %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ value }}</a>{% else %}{{ value }}{% endif %}</dd>
       {% endfor %}
     </dl>
-  </article>
+  </details>
   {% endfor %}
 </section>
+</div>
 {% endblock %}

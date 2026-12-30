@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#15232c">
+  <meta name="theme-color" content="#102e2a">
   <title>{% block title %}Torodo{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css?v=2">
-  <link rel="stylesheet" href="/static/workspace.css?v=2">
+  <link rel="stylesheet" href="/static/workspace.css?v=3">
+  <script src="/static/workspace.js?v=1" defer></script>
 </head>
 {% set path = request.url.path %}
 {% set parts = path.split('/') %}
@@ -14,8 +15,8 @@
   else '/demos' if path.startswith('/crm/') and 'demos' in parts
   else '/' if parts[1] in ('', 'products') else '/' ~ parts[1] %}
 {% set groups = [
-  ('Suivi commercial', [('/pilotage', 'Tableau de bord', 'grid'), ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail'), ('/demos', 'Démonstrations', 'screen')]),
-  ('Prospection', [('/entreprises', 'Base entreprises', 'building'), ('/prospects', 'Prospects', 'target'), ('/contacts', 'Contacts', 'contact'), ('/sources', 'Sources et annuaires', 'book')]),
+  ('Suivi commercial', [('/pilotage', 'Tableau de bord', 'grid'), ('/entreprises', 'Base entreprises', 'building'), ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail')]),
+  ('Ressources', [('/prospects', 'Prospects', 'target'), ('/contacts', 'Contacts', 'contact'), ('/demos', 'Démonstrations', 'screen'), ('/sources', 'Sources et annuaires', 'book')]),
   ('Produits', [('/', 'Portefeuille', 'box'), ('/profiles', 'Profils clients', 'profile'), ('/launches', 'Lancements', 'flag')])
 ] %}
 {% macro brand() %}<a class="workspace-brand" href="/pilotage"><span class="workspace-mark" aria-hidden="true">T</span><span>Torodo</span></a>{% endmacro %}
@@ -53,7 +54,7 @@
           {{ nav() }}
         </details>
       </div>
-      <div class="workspace-toolbar">
+      <div class="workspace-toolbar{% if path == '/entreprises' %} directory-toolbar{% endif %}">
         <div class="location-label">
         {% for group, links in groups %}
           {% for href, label, icon in links if href == area %}
@@ -62,7 +63,7 @@
         {% endfor %}
         {% if area == '/integrations' %}<strong>Connexions des canaux</strong>{% endif %}
         </div>
-        <form class="global-search" action="/entreprises" method="get" role="search" aria-label="Rechercher dans la base entreprises">
+        <form class="global-search{% if path == '/entreprises' %} directory-search-active{% endif %}" action="/entreprises" method="get" role="search" aria-label="Rechercher dans la base entreprises">
           <label class="sr-only" for="workspace-search">Rechercher une entreprise</label>
           <input type="search" id="workspace-search" name="q" placeholder="Rechercher une entreprise…" maxlength="150" required>
           <button aria-label="Rechercher"><span class="ui-icon icon-search" aria-hidden="true"></span></button>
@@ -75,5 +76,13 @@
       {% block content %}{% endblock %}
     </main>
   </div>
+  <nav class="mobile-dock" aria-label="Raccourcis">
+    {% for href, label, icon in [
+      ('/pilotage', 'Accueil', 'grid'), ('/entreprises', 'Entreprises', 'building'),
+      ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail')
+    ] %}
+      <a href="{{ href }}"{% if area == href %} aria-current="{{ 'page' if href == path else 'location' }}"{% endif %}><span class="ui-icon icon-{{ icon }}" aria-hidden="true"></span>{{ label }}</a>
+    {% endfor %}
+  </nav>
 </body>
 </html>

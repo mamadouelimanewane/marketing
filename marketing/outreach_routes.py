@@ -7,7 +7,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from .crm_storage import CLOSED
 from .gmail_transport import connected_sender
 from .outreach_copy import KINDS, PERMISSION_TYPES, normalize_email
-from .outreach_storage import OutreachProblem, OutreachStorage
+from .outreach_storage import QUEUE_STATES, OutreachProblem, OutreachStorage
 from .source_catalogue import SIGNALS
 
 
@@ -49,7 +49,8 @@ def routes(store, render, require_csrf):
             "closed": context["stage"] in CLOSED, "today": date.today().isoformat(), "error": error,
         }, status)
 
-    def draft_view(request, opportunity_id, draft_id, error=None, status=200, entered=None):
+    def draft_view(request, opportunity_id, draft_id, error=None, status=200, entered=None,
+                   permission_fields=None, permission_saved=False):
         workspace = outreach.workspace(opportunity_id)
         detail = outreach.detail(opportunity_id, draft_id)
         if workspace is None or detail is None:
@@ -67,17 +68,18 @@ def routes(store, render, require_csrf):
             "issue": issue, "approved": approved and issue is None, "entered": entered or version,
             "signals": SIGNALS, "kind": KINDS[version["kind"]], "permission_types": PERMISSION_TYPES,
             "closed": context["stage"] in CLOSED, "error": error, "gmail_sender": gmail_sender,
-            "gmail_attempt": gmail_attempt,
+            "gmail_attempt": gmail_attempt, "today": date.today().isoformat(),
+            "permission_fields": permission_fields, "permission_saved": permission_saved,
         }, status)
 
     @router.get("/campaigns")
-    def queue(request: Request, product: int = 0, page: int = 1):
-        if product < 0 or not 1 <= page <= 100000:
+    def queue(request: Request, product: int = 0, page: int = 1, state: str = "all"):
+        if product < 0 or not 1 <= page <= 100000 or state not in QUEUE_STATES:
             raise HTTPException(400, "Filtre invalide.")
-        drafts, more = outreach.queue(product, page)
+        drafts, more = outreach.queue(product, page, state)
         return render(request, "campaigns.html", {
             "drafts": drafts, "products": store.catalogue(), "selected_product": product,
-            "kinds": KINDS, "page": page, "more": more,
+            "kinds": KINDS, "page": page, "more": more, "state": state, "queue_states": QUEUE_STATES,
         })
 
     @router.get("/crm/{opportunity_id}/outreach")
@@ -86,8 +88,11 @@ def routes(store, render, require_csrf):
 
     @router.post("/crm/{opportunity_id}/outreach/permissions")
     def permission(request: Request, opportunity_id: int, token: str = Form(), email: str = Form(),
-                   kind: str = Form(), recorded_on: str = Form(), basis: str = Form(), expires_on: str = Form(default="")):
+                   kind: str = Form(), recorded_on: str = Form(), basis: str = Form(), expires_on: str = Form(default=""),
+                   draft_id: int = Form(default=0)):
         require_csrf(token)
+        if draft_id and outreach.detail(opportunity_id, draft_id) is None:
+            raise HTTPException(404, "Brouillon introuvable.")
         try:
             address = normalize_email(email)
             if address is None or kind not in PERMISSION_TYPES:
@@ -99,7 +104,14 @@ def routes(store, render, require_csrf):
             outreach.permission(opportunity_id, address, kind, recorded.isoformat(),
                                 expiry.isoformat() if expiry else None, text_field(basis, 600))
         except OutreachProblem as error:
+            if draft_id:
+                return draft_view(request, opportunity_id, draft_id, str(error), 400, permission_fields={
+                    "email": email[:254], "kind": kind, "recorded_on": recorded_on[:10],
+                    "expires_on": expires_on[:10], "basis": basis[:600],
+                })
             return workspace_view(request, opportunity_id, str(error), 400)
+        if draft_id:
+            return RedirectResponse(location(opportunity_id, draft_id) + "?permission_saved=true", status_code=303)
         return redirect(opportunity_id)
 
     @router.post("/crm/{opportunity_id}/outreach/oppositions")
@@ -127,8 +139,8 @@ def routes(store, render, require_csrf):
         return redirect(opportunity_id, draft_id)
 
     @router.get("/crm/{opportunity_id}/outreach/{draft_id}")
-    def draft(request: Request, opportunity_id: int, draft_id: int):
-        return draft_view(request, opportunity_id, draft_id)
+    def draft(request: Request, opportunity_id: int, draft_id: int, permission_saved: bool = False):
+        return draft_view(request, opportunity_id, draft_id, permission_saved=permission_saved)
 
     @router.post("/crm/{opportunity_id}/outreach/{draft_id}/edit")
     def edit(request: Request, opportunity_id: int, draft_id: int, token: str = Form(), version_id: int = Form(),

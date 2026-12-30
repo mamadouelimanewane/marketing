@@ -2,13 +2,35 @@
 {% block title %}{{ kind }} · {{ context.product_name }}{% endblock %}
 {% block content %}
 <a class="back" href="/crm/{{ context.id }}/outreach">← Brouillons de l’opportunité</a>
-<div class="page-heading"><h1>{{ kind }}</h1>
-  <span class="tag {{ 'neutral' if version.sent_at else 'pending' if not approved else '' }}">{% if version.sent_at %}Envoi consigné{% elif approved %}Approuvé{% else %}À valider{% endif %}</span></div>
-<p class="page-intro">{{ context.prospect_name }} · {{ context.product_name }} · Version {{ version.number }}</p>
+<div class="page-heading record-heading">
+  <div><h1>{{ kind }}</h1><p class="page-intro">{{ context.prospect_name }} · {{ context.product_name }} · Version {{ version.number }}</p></div>
+  <span class="tag {{ 'neutral' if version.sent_at else 'pending' if not approved else '' }}">{% if version.sent_at %}Envoi consigné{% elif approved %}Approuvé{% else %}À valider{% endif %}</span>
+</div>
+{% if permission_saved %}<p class="status-banner" role="status">Autorisation enregistrée pour {{ context.product_name }}.</p>{% endif %}
+{% if issue and not version.sent_at %}
+  <section class="review-status review-banner" aria-labelledby="review-status-title">
+    <div><h2 id="review-status-title">Validation en attente</h2><p>{{ issue }}</p></div>
+    {% if not closed %}
+    <div class="inline-links">
+      {% if not contact %}
+        {% if contacts|rejectattr('opposed_at')|list %}<a class="button-link" href="#edit-contact" data-reveal>Choisir le destinataire</a>{% endif %}
+        <a class="button-link secondary" href="#permission-email" data-reveal>Enregistrer un accord</a>
+      {% elif not contact.opposed_at and (not contact.permission_id or (contact.expires_on and contact.expires_on < today)) %}
+        <a class="button-link secondary" href="#permission-email" data-reveal>Enregistrer un accord</a>
+      {% else %}
+        <a class="button-link secondary" href="#edit-contact" data-reveal>Modifier le brouillon</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+{% endif %}
 <div class="layout">
   <div class="stack">
-    <section class="panel">
-      <h2>Version enregistrée</h2>
+    <section class="panel message-panel">
+      <div class="card-heading">
+        <h2>Courriel à relire</h2>
+        {% if not version.sent_at and not closed %}<a href="#edit-subject" data-reveal>Modifier le brouillon</a>{% endif %}
+      </div>
       <dl class="details">
         <dt>Destinataire</dt><dd>{{ contact.email if contact else "À choisir" }}</dd>
         <dt>Objet</dt><dd>{{ version.subject }}</dd>
@@ -19,10 +41,6 @@
           <p class="approved">Envoi Gmail consigné le {{ version.sent_at }} UTC.</p>
           <p class="help">Identifiant Gmail {{ gmail_attempt.message_id }}</p>
         {% else %}<p class="approved">Envoi manuel consigné le {{ version.sent_at }} UTC.</p>{% endif %}
-      {% elif issue %}
-        <div class="review-status"><p><strong>Validation en attente</strong></p><p>{{ issue }}</p>
-          {% if not closed %}<a href="/crm/{{ context.id }}/outreach#destinataires">Vérifier le destinataire et son autorisation</a>{% endif %}
-        </div>
       {% elif approved %}
         <p class="approved">Version approuvée le {{ review.reviewed_at }} UTC.</p>
         {% if gmail_attempt and gmail_attempt.state in ['pending', 'uncertain'] %}
@@ -55,7 +73,7 @@
           <button class="secondary" name="action" value="sent">Consigner l’envoi manuel</button>
         </form>
         {% endif %}
-      {% else %}
+      {% elif not issue %}
         <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
           <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
           <label class="checkbox"><input type="checkbox" name="attest" value="true" required>
@@ -65,7 +83,7 @@
       {% endif %}
     </section>
     {% if not version.sent_at and not closed %}
-    <details class="panel" {% if entered.id != version.id or error %}open{% endif %}>
+    <details class="panel disclosure-panel" {% if entered.id != version.id or (error and not permission_fields) %}open{% endif %}>
       <summary>Modifier le texte ou le destinataire</summary>
       <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/edit" class="results">
         <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
@@ -94,26 +112,33 @@
   </div>
   <div class="stack">
     <section class="panel">
-      <h2>Preuves et autorisation</h2>
+      <h2>Sources du brouillon</h2>
       {% if observation %}
         <h3>{{ signals[observation.signal] }}</h3>
         <p>{{ observation.fact }}</p>
         <p class="muted">{{ observation.source_name }} · observée le {{ observation.observed_at }}{% if observation.publication_year %} · publication {{ observation.publication_year }}{% endif %}</p>
-        <p><a href="{{ observation.url }}" target="_blank" rel="noopener noreferrer">Consulter la preuve du prospect</a></p>
+        <p><a href="{{ observation.url }}" target="_blank" rel="noopener noreferrer">{{ 'Voir la ligne d’annuaire' if observation.url.startswith('/') else 'Consulter la preuve du prospect' }}</a></p>
       {% endif %}
       {% if version.capability_claim %}
         <h3>Capacité produit retenue</h3>
         <p>{{ version.capability_claim }} · <a href="/products/{{ context.product_id }}#preuve-{{ version.capability_id }}">Vérifier la fiche produit</a></p>
       {% endif %}
-      {% if contact and contact.permission_id %}
-        <h3>Autorisation de contact</h3>
+    </section>
+    {% if contact and contact.permission_id %}
+      <section class="panel">
+        <h2>Autorisation de contact</h2>
         <p>{{ permission_types[contact.permission_kind] }} · {{ contact.recorded_on }}</p>
         <p class="muted">{{ contact.basis }}</p>
-      {% endif %}
-      <a href="/crm/{{ context.id }}/outreach#destinataires">Gérer le destinataire et son autorisation</a>
-    </section>
-    <section class="panel">
-      <h2>Historique des versions</h2>
+      </section>
+    {% endif %}
+    {% if not version.sent_at and not closed %}
+      <details class="panel disclosure-panel"{% if permission_fields %} open{% endif %}>
+        <summary>Enregistrer un accord de contact</summary>
+        {% include "permission_form.html" %}
+      </details>
+    {% endif %}
+    <details class="panel disclosure-panel">
+      <summary>Historique des versions</summary>
       {% for entry in history %}
         <details class="observation">
           <summary>Version {{ entry.number }} · {{ entry.written_at }} UTC</summary>
@@ -122,7 +147,7 @@
           <pre class="draft-body">{{ entry.body }}</pre>
         </details>
       {% endfor %}
-    </section>
+    </details>
   </div>
 </div>
 {% endblock %}

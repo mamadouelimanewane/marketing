@@ -5,20 +5,27 @@
   <div>
     <time datetime="{{ today }}">{{ today[8:10] }}/{{ today[5:7] }}/{{ today[:4] }}</time>
     <h1 id="dashboard-title">Pilotage commercial</h1>
-    <p>Retrouvez les actions à traiter et suivez vos opportunités.</p>
+    <p>{% if daily_counts.due or daily_counts.drafts %}
+      {{ daily_counts.due }} action{{ 's' if daily_counts.due != 1 else '' }} à traiter et
+      {{ daily_counts.drafts }} brouillon{{ 's' if daily_counts.drafts != 1 else '' }} à valider.
+      {% else %}Aucune action ni validation en attente pour cette sélection.{% endif %}</p>
   </div>
-  {% if drafts %}<a class="button-link" href="#validations">Voir les brouillons à valider <span aria-hidden="true">→</span></a>
-  {% elif due %}<a class="button-link" href="#actions-dues">Voir les actions dues <span aria-hidden="true">→</span></a>
-  {% else %}<a class="button-link" href="/entreprises">Rechercher une entreprise <span aria-hidden="true">→</span></a>{% endif %}
+  <div class="hero-actions">
+    <a class="button-link" href="/entreprises?product={{ selected_product }}"><span class="ui-icon icon-search" aria-hidden="true"></span>Prospecter</a>
+    <a class="button-link secondary" href="/crm?product={{ selected_product }}">Voir le pipeline</a>
+  </div>
 </section>
-<form class="panel filters dashboard-scope" method="get" action="/pilotage" aria-label="Filtrer le pilotage">
-  <input type="hidden" name="group" value="{{ selected_group }}">
-  <div><label for="product">Produit</label><select id="product" name="product">
-    <option value="0">Tous les produits</option>
-    {% for item in products %}<option value="{{ item.id }}"{% if item.id == selected_product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
-  </select></div>
-  <button>Afficher</button>
-</form>
+<div class="overview-bar">
+  <h2>Vue d’ensemble</h2>
+  <form class="filters dashboard-scope" method="get" action="/pilotage" aria-label="Filtrer le pilotage">
+    <input type="hidden" name="group" value="{{ selected_group }}">
+    <div><label class="sr-only" for="product">Produit</label><select id="product" name="product">
+      <option value="0">Tous les produits</option>
+      {% for item in products %}<option value="{{ item.id }}"{% if item.id == selected_product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select></div>
+    <button class="secondary">Afficher</button>
+  </form>
+</div>
 
 <nav class="dashboard-summary" aria-label="Indicateurs de pilotage">
   {% for label, count, href, icon in [
@@ -43,7 +50,7 @@
     </ul>{% else %}<div class="empty-state"><p>Aucune action arrivée à échéance.</p></div>{% endif %}
   </section>
   <section class="panel" id="validations">
-    <div class="card-heading"><h2>Brouillons à valider</h2><a href="/campaigns?product={{ selected_product }}">Tous les brouillons</a></div>
+    <div class="card-heading"><h2>Brouillons à valider</h2><a href="/campaigns?product={{ selected_product }}&amp;state=pending">Ouvrir la file de validation</a></div>
     {% if drafts %}<ul class="items results">
       {% for row in drafts %}<li class="product-row">
         <div><a class="item-title" href="/crm/{{ row.opportunity_id }}/outreach/{{ row.id }}">{{ row.subject }}</a>
