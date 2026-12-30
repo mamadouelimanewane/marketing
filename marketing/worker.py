@@ -76,6 +76,7 @@ def tick(store):
 
 
 def main():
+    from .agents import run_next
     from .storage import Storage
 
     parser = argparse.ArgumentParser()
@@ -88,6 +89,7 @@ def main():
     while True:
         try:
             tick(store)
+            run_next(store)
         except sqlite3.OperationalError:
             if options.once:
                 raise

@@ -15,7 +15,7 @@
   else '/demos' if path.startswith('/crm/') and 'demos' in parts
   else '/' if parts[1] in ('', 'products') else '/' ~ parts[1] %}
 {% set groups = [
-  ('Suivi commercial', [('/pilotage', 'Tableau de bord', 'grid'), ('/entreprises', 'Base entreprises', 'building'), ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail')]),
+  ('Suivi commercial', [('/pilotage', 'Tableau de bord', 'grid'), ('/agents', 'Agents', 'target'), ('/entreprises', 'Base entreprises', 'building'), ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail')]),
   ('Ressources', [('/prospects', 'Prospects', 'target'), ('/contacts', 'Contacts', 'contact'), ('/demos', 'Démonstrations', 'screen'), ('/sources', 'Sources et annuaires', 'book')]),
   ('Produits', [('/', 'Portefeuille', 'box'), ('/profiles', 'Profils clients', 'profile'), ('/launches', 'Lancements', 'flag')])
 ] %}

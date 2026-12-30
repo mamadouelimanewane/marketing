@@ -35,6 +35,12 @@ Le mode temporaire utilise le binaire Cloudflare officiel dans data/bin/cloudfla
 
 Les agents locaux recensent les actions dues et les démos proches de l’expiration. Ils préparent les brouillons de relance liés aux tâches dues et aux premiers contacts autorisés. Les brouillons restent dans la file de validation. La page Connexions affiche l’heure du dernier passage.
 
+## Agents commerciaux
+
+Ouvrez **Agents** dans Torodo. La prospection peut filtrer la base d’entreprises par pays et secteur dès la première mission. La direction commerciale propose une prochaine décision à partir des actions dues, brouillons, opportunités et démos du produit retenu. Pour une entreprise web, la fiche de mission montre le fait proposé, la source consultée et l’hypothèse de pertinence. Relisez la source avant de retenir l’entreprise. Le brouillon issu de la mission reste à valider, sans destinataire renseigné automatiquement.
+
+Pour activer la recherche web sur Vercel, renseignez la variable de production sensible `TORODO_OPENAI_API_KEY` pour le CRM et le service planifié qui partage sa base Turso. Pour Windows, fournissez-la au processus Torodo et au superviseur si la recherche doit tourner en arrière-plan. La variable facultative `TORODO_AI_MODEL` permet de choisir un modèle qui prend en charge la recherche web et les réponses structurées. La mission peut être lancée depuis sa fiche ou traitée par le service planifié. Seuls le nom du produit et les critères de recherche saisis sont transmis au service web. [Recherche web dans l’API OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search)
+
 ## Vérifier une capacité
 
 1. Ouvrez la fiche Appeldoffres ou ajoutez un produit.
