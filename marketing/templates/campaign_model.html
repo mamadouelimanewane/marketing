@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Modèle de campagne {{ product.name }} · Torodo{% endblock %}
+{% block content %}
+<script src="/static/campaign-model.js?v=1" defer></script>
+<a class="back" href="/campaigns/modeles">← Modèles de campagne</a>
+<h1>Modèle de campagne · {{ product.name }}</h1>
+{% if saved %}<p class="approved" role="status">Modèle enregistré.</p>{% endif %}
+<div class="layout">
+  <div class="stack">
+    <section class="panel">
+      <h2>Texte du modèle</h2>
+      <form method="post" id="campaign-model">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <input type="hidden" name="revision" value="{{ values.revision }}">
+        <label for="model-subject">Objet</label><input id="model-subject" name="subject" value="{{ values.subject }}" maxlength="250" required>
+        <label for="model-body">Message</label><textarea id="model-body" name="body" rows="15" maxlength="5400" required>{{ values.body }}</textarea>
+        <p class="help">{% raw %}<code>{{entreprise}}</code> reprend le nom. <code>{{preuve}}</code> insère le fait et son URL, lorsque les deux sont renseignés.{% endraw %}</p>
+        <button>Enregistrer le modèle</button>
+      </form>
+    </section>
+    <section class="panel" aria-labelledby="preview-title">
+      <h2 id="preview-title">Aperçu du message</h2>
+      <p id="preview-name" class="muted"></p>
+      <p><strong id="preview-subject"></strong></p>
+      <pre id="preview-body" class="draft-body"></pre>
+    </section>
+  </div>
+  <section class="panel">
+    <h2>Liste des entreprises</h2>
+    <form id="campaign-audience" action="/campaigns/modeles/{{ product.id }}/clientele" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="audience-csv">Fichier CSV</label><input id="audience-csv" name="file" type="file" accept=".csv,.tsv,text/csv" required>
+      <p class="help">La colonne <code>entreprise</code> suffit. En option, ajoutez <code>pays</code>, <code>fait_source</code> et <code>url_source</code>. Jusqu’à 10 000 lignes.</p>
+      <button type="submit">Charger et prévisualiser</button>
+      <a href="/campaigns/modeles/exemple.csv">Télécharger le CSV exemple</a>
+      <p id="audience-status" role="status" class="muted"></p>
+    </form>
+    <div id="audience-navigation" hidden>
+      <label for="audience-search">Chercher dans la liste</label><input id="audience-search" type="search" autocomplete="off">
+      <div class="inline-links">
+        <button id="preview-prev" class="secondary" type="button">Précédent</button>
+        <button id="preview-next" class="secondary" type="button">Suivant</button>
+        <span id="preview-position" class="muted" aria-live="polite"></span>
+      </div>
+    </div>
+    <p class="help">Les aperçus restent dans cet onglet. Chaque envoi dans Torodo demande le visa du propriétaire.</p>
+  </section>
+</div>
+{% endblock %}

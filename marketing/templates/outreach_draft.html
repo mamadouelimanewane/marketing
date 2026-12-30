@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ kind }} · {{ context.product_name }}{% endblock %}
 {% block content %}
+<script src="/static/owner-visa.js?v=1" defer></script>
 <a class="back" href="/crm/{{ context.id }}/outreach">← Brouillons de l’opportunité</a>
 <div class="page-heading record-heading">
   <div><h1>{{ kind }}</h1><p class="page-intro">{{ context.prospect_name }} · {{ context.product_name }} · Version {{ version.number }}</p></div>
@@ -36,6 +37,7 @@
         <dt>Objet</dt><dd>{{ version.subject }}</dd>
       </dl>
       <pre class="draft-body">{{ version.body }}</pre>
+      {% if not version.sent_at %}<p class="help"><a href="/visa">Visa d’envoi</a> · Clé d’accès personnelle requise.</p><p data-visa-status role="status" class="muted"></p>{% endif %}
       {% if version.sent_at %}
         {% if gmail_attempt and gmail_attempt.state == 'sent' %}
           <p class="approved">Envoi Gmail consigné le {{ version.sent_at }} UTC.</p>
@@ -46,7 +48,8 @@
         {% if gmail_attempt and gmail_attempt.state in ['pending', 'uncertain'] %}
           <p class="alert">Envoi Gmail à vérifier dans la messagerie avant tout renvoi.</p>
         {% elif gmail_sender %}
-          <form method="post" action="/integrations/gmail/send">
+          <form method="post" action="/integrations/gmail/send" data-visa="gmail:send"
+                data-opportunity="{{ context.id }}" data-draft="{{ version.draft_id }}">
             <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
             <input type="hidden" name="draft_id" value="{{ version.draft_id }}"><input type="hidden" name="opportunity_id" value="{{ context.id }}">
             <input type="hidden" name="sender" value="{{ gmail_sender }}">
@@ -57,7 +60,8 @@
         {% else %}<p class="help"><a href="/integrations">Connecter Gmail pour l’envoi direct</a></p>{% endif %}
         {% if not gmail_attempt or gmail_attempt.state not in ['pending', 'uncertain'] %}
         <div class="inline-links">
-          <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
+          <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review" data-visa="email:export"
+                data-opportunity="{{ context.id }}" data-draft="{{ version.draft_id }}">
             <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
             <button class="secondary" name="action" value="export">Télécharger le courriel approuvé</button>
           </form>
@@ -74,7 +78,8 @@
         </form>
         {% endif %}
       {% elif not issue %}
-        <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review">
+        <form method="post" action="/crm/{{ context.id }}/outreach/{{ version.draft_id }}/review" data-visa="email:approve"
+              data-opportunity="{{ context.id }}" data-draft="{{ version.draft_id }}">
           <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
           <label class="checkbox"><input type="checkbox" name="attest" value="true" required>
             J’ai vérifié le texte, ses preuves, l’autorisation, le destinataire et la possibilité de s’opposer.</label>

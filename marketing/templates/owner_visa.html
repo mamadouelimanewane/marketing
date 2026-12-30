@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Visa d’envoi · Torodo{% endblock %}
+{% block content %}
+<script src="/static/owner-visa.js?v=1" defer></script>
+<h1>Visa d’envoi</h1>
+<section class="panel">
+  <h2>Clé d’accès du propriétaire</h2>
+  {% if configured and matching_origin %}
+  <p class="approved">Clé d’accès activée.</p>
+  {% elif configured %}
+  <p class="alert">Utilisez <a href="{{ key_location }}">{{ key_location }}</a> pour confirmer un envoi.</p>
+  {% else %}
+  <p>Enregistrez votre clé d’accès depuis votre appareil. Torodo demandera sa confirmation pour valider une version ou effectuer une action de sortie.</p>
+  <form id="visa-register" method="post" action="/visa/register">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <button>Enregistrer ma clé d’accès</button>
+  </form>
+  {% endif %}
+  <p data-visa-status role="status" class="muted"></p>
+  <p class="help">Gmail, le téléchargement du courriel approuvé et l’ouverture d’un message prérempli dans WhatsApp restent verrouillés sans votre visa. Les modèles, les aperçus et les brouillons restent accessibles.</p>
+</section>
+{% endblock %}

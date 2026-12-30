@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ demo.title }} · Présentation Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/demos/{{ demo.id }}">← Gestion de la démo</a>
+<h1>{{ demo.title }}</h1>
+<p class="page-intro">{{ demo.objective or scenarios[demo.scenario].example }}</p>
+<div class="layout">
+  <section class="panel">
+    <h2>Parcours à présenter</h2>
+    <ol class="guest-steps">{% for step in steps %}<li class="guest-step">{{ step }}</li>{% endfor %}</ol>
+    {% if demo.scenario == 'cabinet360' %}
+      <p class="help">Présentez le dossier, puis demandez ce qui bloque la revue. Terminez par les rôles, les droits et le critère de réussite du pilote.</p>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Dossier fictif</h2>
+    <dl class="details">{% for label, value, status in records %}<dt>{{ label }}</dt><dd>{{ value }} · {{ status }}</dd>{% endfor %}</dl>
+    <p class="help">Cette présentation privée n’enregistre aucune activation du prospect.</p>
+  </section>
+</div>
+{% endblock %}

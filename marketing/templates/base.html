@@ -34,6 +34,7 @@
       </div>
     {% endfor %}
     <div class="nav-settings">
+      <a href="/visa"{% if area == '/visa' %} aria-current="page"{% endif %}>Visa d’envoi</a>
       <a href="/integrations"{% if area == '/integrations' %} aria-current="{{ 'page' if path == area else 'location' }}"{% endif %}>
         <span class="ui-icon icon-settings" aria-hidden="true"></span>Connexions
       </a>
@@ -63,6 +64,7 @@
           {% endfor %}
         {% endfor %}
         {% if area == '/integrations' %}<strong>Connexions des canaux</strong>{% endif %}
+        {% if area == '/visa' %}<strong>Visa d’envoi</strong>{% endif %}
         </div>
         <form class="global-search{% if path == '/entreprises' %} directory-search-active{% endif %}" action="/entreprises" method="get" role="search" aria-label="Rechercher dans la base entreprises">
           <label class="sr-only" for="workspace-search">Rechercher une entreprise</label>

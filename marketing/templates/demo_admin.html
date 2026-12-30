@@ -38,6 +38,7 @@
     <h2>Parcours invité</h2>
     <p>{{ demo.objective or scenarios[demo.scenario].example }}</p>
     <ol><li>{{ demo.step_one }}</li><li>{{ demo.step_two }}</li><li>{{ demo.step_three }}</li></ol>
+    <a class="button-link secondary" href="/demos/{{ demo.id }}/presentation">Ouvrir le mode présentation privé</a>
     <p class="help">L’ouverture et la première action terminée sont consignées séparément dans le CRM.</p>
   </section>
 </div>

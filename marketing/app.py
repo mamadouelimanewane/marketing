@@ -13,12 +13,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .agenda import routes as agenda_routes
 from .agents import routes as agent_routes
+from .campaign_models import routes as campaign_model_routes
 from .crm_routes import routes as crm_routes
 from .companies import routes as company_routes
 from .demo_routes import routes as demo_routes
 from .directory import routes as directory_routes
 from .integrations import routes as integration_routes
 from .outreach_routes import routes as outreach_routes
+from .owner_visa import routes as owner_visa_routes
 from .prospect_routes import routes as prospect_routes
 from .scanner import scan, ScanError
 from .source_files import routes as source_file_routes
@@ -75,6 +77,8 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(directory_routes(store, render, require_csrf))
     app.include_router(integration_routes(store, render, require_csrf))
     app.include_router(outreach_routes(store, render, require_csrf))
+    app.include_router(campaign_model_routes(store, render, require_csrf))
+    app.include_router(owner_visa_routes(store, render, require_csrf))
     app.include_router(whatsapp_routes(store, render, require_csrf))
 
     def product_page(request, product_id, selected_scan=None, error=None, status=200,

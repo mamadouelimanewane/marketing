@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Modèles de campagne · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/campaigns">← Brouillons commerciaux</a>
+<h1>Modèles de campagne</h1>
+<p class="page-intro">Préparez un texte par produit et appliquez-le à une liste d’entreprises pour le relire.</p>
+<section class="panel" aria-label="Modèles disponibles">
+  <ul class="items">
+    {% for product in featured %}
+    <li class="product-row"><a href="/campaigns/modeles/{{ product.id }}">{{ product.name }}</a></li>
+    {% else %}<li class="muted">Choisissez un produit pour rédiger un modèle.</li>{% endfor %}
+  </ul>
+</section>
+<form action="/campaigns/modeles" method="get" class="panel results">
+  <label for="model-product">Ouvrir le modèle d’un produit</label>
+  <select id="model-product" name="product" required>
+    <option value="">Choisir un produit</option>
+    {% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}
+  </select>
+  <button class="secondary">Ouvrir</button>
+</form>
+{% endblock %}

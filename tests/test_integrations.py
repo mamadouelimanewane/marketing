@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from marketing.app import create_app
 from marketing import gmail_transport as gmail
+from marketing import owner_visa
 from marketing.secure_local import transform
 from marketing.storage import Storage
 from marketing.worker import tick
@@ -20,6 +21,8 @@ from marketing.worker import tick
 
 class IntegrationTests(unittest.TestCase):
     def setUp(self):
+        self.verify_visa = owner_visa.require_visa
+        self.enterContext(patch.object(owner_visa, "require_visa"))
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.store = Storage(self.root / "test.db")
         self.client = self.enterContext(TestClient(create_app(self.store.path), base_url="http://127.0.0.1"))
@@ -84,6 +87,15 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(self.dispatch().status_code, 409)
             self.assertEqual(self.post(draft + "/review", version_id=1, action="export").status_code, 409)
             provider.assert_called_once()
+
+    def test_gmail_legacy_approval_cannot_send_without_owner_visa(self):
+        draft = self.prepare()
+        self.post(draft + "/review", version_id=1, action="approve", attest=True)
+        with patch.object(owner_visa, "require_visa", side_effect=self.verify_visa), \
+                patch.object(gmail, "access_token") as refresh, patch.object(gmail, "send_message") as provider:
+            self.assertEqual(self.dispatch().status_code, 403)
+            refresh.assert_not_called()
+            provider.assert_not_called()
 
     def test_verifies_gmail_connection_without_sending(self):
         self.prepare()

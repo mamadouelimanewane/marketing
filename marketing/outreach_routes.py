@@ -6,6 +6,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from .crm_storage import CLOSED
 from .gmail_transport import connected_sender
+from . import owner_visa
 from .outreach_copy import KINDS, PERMISSION_TYPES, normalize_email
 from .outreach_storage import QUEUE_STATES, OutreachProblem, OutreachStorage
 from .source_catalogue import SIGNALS
@@ -162,12 +163,16 @@ def routes(store, render, require_csrf):
 
     @router.post("/crm/{opportunity_id}/outreach/{draft_id}/review")
     def review(request: Request, opportunity_id: int, draft_id: int, token: str = Form(), version_id: int = Form(),
-               action: str = Form(), attest: bool = Form(default=False)):
+               action: str = Form(), attest: bool = Form(default=False),
+               visa_ticket: str = Form(""), visa_assertion: str = Form("")):
         require_csrf(token)
         if action not in {"approve", "revoke", "export", "sent"}:
             raise HTTPException(400, "Action inconnue.")
         if action in {"approve", "sent"} and not attest:
             return draft_view(request, opportunity_id, draft_id, "Confirmez explicitement cette action.", 400)
+        if action in {"approve", "export"}:
+            owner_visa.require_visa(store, request, "email:" + action, opportunity_id, draft_id, version_id,
+                                    visa_ticket, visa_assertion)
         try:
             message = outreach.review_action(opportunity_id, draft_id, version_id, action)
         except OutreachProblem as error:

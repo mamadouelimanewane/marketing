@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Brouillon WhatsApp · {{ context.product_name }}{% endblock %}
 {% block content %}
+<script src="/static/owner-visa.js?v=1" defer></script>
 <a class="back" href="{{ workspace }}">← Brouillons WhatsApp</a>
 <h1>{{ kinds[version.kind] }} WhatsApp</h1>
 <p class="page-intro">{{ context.product_name }} · {{ context.prospect_name }} · Version {{ version.number }}</p>
@@ -9,6 +10,7 @@
     <h2>Message et validation</h2>
     <p>De {{ version.sender if version.opened_at else (sender or 'Numéro à déclarer') }} vers {{ version.recipient if version.opened_at else (contact.phone if contact else 'Destinataire à choisir') }}</p>
     <pre class="draft-body">{{ version.body }}</pre>
+    {% if not version.sent_at %}<p class="help"><a href="/visa">Visa d’envoi</a> · Clé d’accès personnelle requise.</p><p data-visa-status role="status" class="muted"></p>{% endif %}
     {% if observation %}<p><a href="{{ observation.url }}" rel="noopener noreferrer" target="_blank">Vérifier la preuve chez {{ observation.source_name }}</a></p>{% endif %}
     {% if version.capability_claim %}<p class="muted">Capacité approuvée · {{ version.capability_claim }}</p>{% endif %}
     {% if version.sent_at %}
@@ -24,7 +26,8 @@
         {% set action, check, button = 'approve', 'Je valide le texte exact, le destinataire et le numéro expéditeur affichés.', 'Valider cette version' %}
       {% endif %}
       {% if action %}
-        <form method="post" action="{{ draft }}/review">
+        <form method="post" action="{{ draft }}/review"{% if action in ('approve', 'open') %}
+              data-visa="whatsapp:{{ action }}" data-opportunity="{{ context.id }}" data-draft="{{ version.draft_id }}"{% endif %}>
           <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="version_id" value="{{ version.id }}">
           <label class="checkbox"><input type="checkbox" name="attest" value="true" required>{{ check }}</label>
           <button name="action" value="{{ action }}">{{ button }}</button>

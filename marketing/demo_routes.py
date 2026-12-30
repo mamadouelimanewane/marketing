@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 import os
 import re
 from urllib.parse import urlsplit
@@ -111,6 +112,16 @@ def routes(store, render, require_csrf):
     @router.get("/demos/{demo_id}")
     def demo(request: Request, demo_id: int):
         return show(request, demo_id)
+
+    @router.get("/demos/{demo_id}/presentation")
+    def presentation(request: Request, demo_id: int):
+        demo = demos.get(demo_id)
+        if demo is None:
+            raise HTTPException(404, "Démo introuvable.")
+        return view(request, "demo_presentation.html", {
+            "demo": demo, "records": json.loads(demo["fixture"])["records"],
+            "steps": [demo["step_one"], demo["step_two"], demo["step_three"]],
+        })
 
     @router.post("/demos/{demo_id}")
     def change(request: Request, demo_id: int, token: str = Form(), action: str = Form(),

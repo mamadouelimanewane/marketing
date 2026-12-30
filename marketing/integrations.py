@@ -10,6 +10,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from . import gmail_transport as gmail
+from . import owner_visa
 from .crm_storage import activity
 from .directory import normalize_phone
 from .demo_routes import format_time, guest_origin
@@ -33,9 +34,10 @@ def approved_message(db, opportunity_id, draft_id, version_id, sender):
     return context, version, contact, review
 
 
-def send_approved(store, opportunity_id, draft_id, version_id, sender):
+def send_approved(store, opportunity_id, draft_id, version_id, sender, *, request, ticket, assertion):
     with store.connect() as db:
         approved_message(db, opportunity_id, draft_id, version_id, sender)
+    owner_visa.require_visa(store, request, "gmail:send", opportunity_id, draft_id, version_id, ticket, assertion, sender)
     token = gmail.access_token(store, sender)
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -171,12 +173,14 @@ def routes(store, render, require_csrf):
 
     @router.post("/integrations/gmail/send")
     def send(request: Request, token: str = Form(), opportunity_id: int = Form(), draft_id: int = Form(),
-             version_id: int = Form(), sender: str = Form(), attest: bool = Form(default=False)):
+             version_id: int = Form(), sender: str = Form(), attest: bool = Form(default=False),
+             visa_ticket: str = Form(""), visa_assertion: str = Form("")):
         require_csrf(token)
         if not attest:
             raise HTTPException(400, "Confirmez l’envoi de ce texte exact à ce destinataire.")
         try:
-            send_approved(store, opportunity_id, draft_id, version_id, sender)
+            send_approved(store, opportunity_id, draft_id, version_id, sender,
+                          request=request, ticket=visa_ticket, assertion=visa_assertion)
         except (OutreachProblem, gmail.ProviderProblem) as error:
             return view(request, error=str(error), status=409)
         return RedirectResponse(f"/crm/{opportunity_id}/outreach/{draft_id}", status_code=303)

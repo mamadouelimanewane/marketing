@@ -4,14 +4,17 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from marketing.app import create_app
+from marketing import owner_visa
 
 
 class OutreachTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(owner_visa, "require_visa"))
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.client = self.enterContext(TestClient(create_app(self.root / "test.db"), base_url="http://localhost"))
         self.token = re.search(r'name="token" value="([^"]+)"', self.client.get("/").text).group(1)

@@ -9,6 +9,7 @@ from .outreach_copy import KINDS
 from .outreach_routes import parse_date, text_field
 from .outreach_storage import OutreachProblem, context_row, observation_row
 from .whatsapp_storage import CURRENT, WhatsAppStorage, approved, contacts_for, current, initialize, issue, sender_number
+from . import owner_visa
 
 
 def routes(store, render, require_csrf):
@@ -118,13 +119,17 @@ def routes(store, render, require_csrf):
 
     @router.post("/{draft_id}/review")
     def review(request: Request, opportunity_id: int, draft_id: int, token: str = Form(), version_id: int = Form(gt=0),
-               action: str = Form(), attest: bool = Form(False)):
+               action: str = Form(), attest: bool = Form(False),
+               visa_ticket: str = Form(""), visa_assertion: str = Form("")):
         require_csrf(token)
         if action not in {"approve", "open", "sent", "cancel"}:
             raise HTTPException(400, "Action inconnue.")
         try:
             if not attest:
                 raise OutreachProblem("Confirmez explicitement cette action.")
+            if action in {"approve", "open"}:
+                owner_visa.require_visa(store, request, "whatsapp:" + action, opportunity_id, draft_id, version_id,
+                                        visa_ticket, visa_assertion)
             message = whatsapp.review(opportunity_id, draft_id, version_id, action)
         except OutreachProblem as error:
             return view(request, opportunity_id, draft_id, error=str(error), status=409)
