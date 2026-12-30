@@ -37,7 +37,11 @@ Les agents locaux recensent les actions dues et les démos proches de l’expira
 
 ## Agents commerciaux
 
-Ouvrez **Agents** dans Torodo. La prospection peut filtrer la base d’entreprises par pays et secteur dès la première mission. La direction commerciale propose une prochaine décision à partir des actions dues, brouillons, opportunités et démos du produit retenu. Pour une entreprise web, la fiche de mission montre le fait proposé, la source consultée et l’hypothèse de pertinence. Relisez la source avant de retenir l’entreprise. Le brouillon issu de la mission reste à valider, sans destinataire renseigné automatiquement.
+Ouvrez **Agents** dans Torodo et choisissez un produit et un marché. Les profils clients, les sources recommandées, les capacités approuvées et les priorités du CRM suivent cette sélection. Un nouveau produit du portefeuille apparaît automatiquement dans les deux agents. Une mission peut utiliser un profil enregistré ou une cible propre à la recherche.
+
+La prospection peut filtrer la base d’entreprises par pays et secteur. Pour le Sénégal, les attributions publiques d’Appeldoffres constituent une autre source, disponible sans clé d’IA et utilisable pour tout produit pertinent. Torodo parcourt au plus six pages du référentiel. Chaque résultat doit nommer une entreprise et fournir un lien vers la publication d’origine. La mission distingue la preuve et la correspondance avec la cible.
+
+Relisez chaque source et sélectionnez jusqu’à cinq entreprises pour préparer leurs brouillons. La mission garde les liens vers les brouillons et permet de réexaminer les résultats écartés. Les messages reprennent le profil et les preuves du produit choisi. Les destinataires et leurs autorisations restent à renseigner dans le circuit de validation.
 
 Pour activer la recherche web sur Vercel, renseignez la variable de production sensible `TORODO_OPENAI_API_KEY` pour le CRM et le service planifié qui partage sa base Turso. Pour Windows, fournissez-la au processus Torodo et au superviseur si la recherche doit tourner en arrière-plan. La variable facultative `TORODO_AI_MODEL` permet de choisir un modèle qui prend en charge la recherche web et les réponses structurées. La mission peut être lancée depuis sa fiche ou traitée par le service planifié. Seuls le nom du produit et les critères de recherche saisis sont transmis au service web. [Recherche web dans l’API OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search)
 

@@ -80,9 +80,9 @@ def results(store, product, group):
     return {"report": rows, "metrics": METRICS, "totals": totals, "losses": losses}
 
 
-def daily_work(store, crm, product):
+def daily_work(store, crm, product, country=""):
     today = date.today().isoformat()
-    records, due = crm.board(product, "")
+    records, due = crm.board(product, "", country)
     open_records = [row for row in records if row["stage"] not in CLOSED]
     promising = sorted(
         (row for row in open_records if row["score"] > 0),
@@ -91,16 +91,18 @@ def daily_work(store, crm, product):
     with store.connect() as db:
         drafts = db.execute("SELECT queue.*, COUNT(*) OVER () AS queue_total FROM (" + DRAFT_LIST + f"""
             WHERE (:product = 0 OR o.product_id = :product) AND ({PENDING_DRAFT})
+                AND (:country = '' OR a.country = :country)
             ) AS queue ORDER BY queue.written_at, queue.id LIMIT 5
-        """, {"product": product}).fetchall()
+        """, {"product": product, "country": country}).fetchall()
         demos = db.execute("""
             SELECT d.id, d.title, d.opened_at, d.activated_at, p.name AS product_name, a.name AS prospect_name,
                 strftime('%Y-%m-%d %H:%M', d.expires_at, 'unixepoch') AS expires_on, COUNT(*) OVER () AS queue_total
             FROM demo_spaces d JOIN opportunities o ON o.id = d.opportunity_id
             JOIN products p ON p.id = o.product_id JOIN prospects a ON a.id = o.prospect_id
             WHERE d.revoked_at IS NULL AND d.expires_at > :now AND (:product = 0 OR o.product_id = :product)
+                AND (:country = '' OR a.country = :country)
             ORDER BY d.expires_at, d.id LIMIT 5
-        """, {"product": product, "now": now_epoch()}).fetchall()
+        """, {"product": product, "country": country, "now": now_epoch()}).fetchall()
     return {"promising": promising[:5], "due": due[:5], "drafts": drafts, "demos": demos, "today": today,
             "daily_counts": {"open": len(open_records), "due": len(due),
                              "drafts": drafts[0]["queue_total"] if drafts else 0,

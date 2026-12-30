@@ -105,6 +105,18 @@ def search(mission, sources):
     }
     if any(CONTACT_DATA.search(str(value)) for value in public_brief.values()):
         raise ResearchError("Le brief web doit contenir seulement des critères publics, sans coordonnées.")
+    profile_sources = set(json.loads(mission["profile_sources"] or "[]"))
+    domains = []
+    for source in sources:
+        if source["slug"] in profile_sources and source["mode"] == "import" and source["country"] in {"", mission["country"]}:
+            try:
+                _, host = public_source(source["url"], sources)
+            except ImportProblem:
+                continue
+            if host not in domains:
+                domains.append(host)
+    if domains:
+        public_brief["sources_prioritaires"] = domains[:12]
     request = Request("https://api.openai.com/v1/responses", method="POST", headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json",
     }, data=json.dumps({

@@ -1,42 +1,67 @@
 {% extends "base.html" %}
 {% block title %}Agents · Torodo{% endblock %}
 {% block content %}
-<header class="page-heading record-heading">
+<header class="dashboard-hero">
   <div><h1>Agents marketing et commercial</h1>
-  <p class="page-intro">Lancez une mission de prospection et retrouvez les décisions à prendre.</p></div>
-  <nav class="inline-links" aria-label="Accès aux agents">
+  <p>Définis la cible d’un produit, trouve des entreprises et prépare leur suivi.</p></div>
+  <nav class="hero-actions" aria-label="Accès aux agents">
     <a class="button-link" href="#prospection">Nouvelle recherche</a>
     <a class="button-link secondary" href="#direction">Priorités commerciales</a>
   </nav>
 </header>
-<div class="layout company-layout">
+<form class="panel filters results agent-scope" method="get" action="/agents" aria-label="Portefeuille commercial">
+  <div><label for="scope-product">Produit</label><select id="scope-product" name="product">
+    <option value="0">Tout le portefeuille</option>
+    {% for p in products %}<option value="{{ p.id }}"{% if p.id == product_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+  </select></div>
+  <div><label for="scope-country">Marché</label><select id="scope-country" name="country">
+    <option value="">Tous les pays</option>
+    {% for code, label in countries.items() %}<option value="{{ code }}"{% if code == country %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></div>
+  <button class="secondary">Appliquer</button>
+  <a class="utility-link" href="/#nouveau-produit">Ajouter un produit</a>
+</form>
+<div class="layout company-layout results">
   <div class="stack">
     <section class="panel" id="prospection">
-      <div class="card-heading">
-        <h2>Agent de prospection</h2><span class="tag {{ 'neutral' if not web_available else '' }}">{{ 'Web configuré' if web_available else 'Annuaires disponibles' }}</span>
+      <div class="card-heading"><h2>Agent de prospection</h2>
+        {% if scope_product %}<span class="tag">{{ scope_product.name }}</span>{% endif %}
       </div>
       <form method="post" action="/agents/missions" class="results">
         <input type="hidden" name="token" value="{{ csrf }}">
         <div class="form-grid">
-          <div><label for="mission-product">Produit à présenter</label><select id="mission-product" name="product_id" required>
+          {% if scope_product %}<input type="hidden" name="product_id" value="{{ scope_product.id }}">
+          {% else %}<div><label for="mission-product">Produit à présenter</label><select id="mission-product" name="product_id" required>
             <option value="">Choisir un produit</option>
             {% for product in products %}<option value="{{ product.id }}"{% if product.id == values.get('product_id', product_id) %} selected{% endif %}>{{ product.name }}</option>{% endfor %}
-          </select></div>
-          <div><label for="mission-country">Pays</label><select id="mission-country" name="country" required>
+          </select></div>{% endif %}
+          {% if country %}<input type="hidden" name="country" value="{{ country }}">
+          {% else %}<div><label for="mission-country">Pays</label><select id="mission-country" name="country" required>
             {% for code, name in countries.items() %}<option value="{{ code }}"{% if code == values.get('country', 'SN') %} selected{% endif %}>{{ name }}</option>{% endfor %}
-          </select></div>
+          </select></div>{% endif %}
         </div>
-        <label for="mission-sector">Secteur ou activité</label><input id="mission-sector" name="sector" value="{{ values.get('sector', '') }}" maxlength="100" placeholder="Ex. BTP" required>
-        <label for="mission-target">Profil de l’entreprise</label><textarea id="mission-target" name="target" maxlength="500" rows="2" placeholder="Ex. PME de travaux publics à Dakar ou Thiès">{{ values.get('target', '') }}</textarea>
-        <label for="mission-signal">Signal à rechercher</label><input id="mission-signal" name="signal" value="{{ values.get('signal', '') }}" maxlength="300" placeholder="Ex. Attribution ou soumission récente">
+        {% if profiles %}
+          <label for="mission-profile">Profil client enregistré</label>
+          <select id="mission-profile" name="profile_id" aria-describedby="profile-help">
+            <option value="0">Définir la cible pour cette mission</option>
+            {% for profile in profiles %}<option value="{{ profile.id }}"{% if profile.id == values.get('profile_id') %} selected{% endif %}>{{ profile.name }} · {{ countries[profile.country] }}</option>{% endfor %}
+          </select>
+          <p id="profile-help" class="help">Le profil choisi fournit le décideur, le signal d’achat et la question de prise de contact. Tu peux préciser la cible ou le signal de la mission ci-dessous.</p>
+        {% endif %}
+        <label for="mission-sector">Secteur ou activité</label><input id="mission-sector" name="sector" value="{{ values.get('sector', '') }}" maxlength="100" placeholder="Ex. clinique, comptabilité, textile" required>
+        <label for="mission-target">Entreprise et zone recherchées</label><textarea id="mission-target" name="target" maxlength="500" rows="2" placeholder="Ex. cabinets de 5 à 30 personnes à Abidjan">{{ values.get('target', '') }}</textarea>
+        <label for="mission-signal">Signal d’achat</label><input id="mission-signal" name="signal" value="{{ values.get('signal', '') }}" maxlength="300" placeholder="Ex. ouverture d’une agence, nouveau service">
         <div class="form-grid">
           <div><label for="mission-mode">Où chercher</label><select id="mission-mode" name="mode" aria-describedby="research-help">
             <option value="directory">Base entreprises Torodo</option>
+            {% if not country or country == 'SN' %}
+              <option value="market"{% if values.get('mode') == 'market' %} selected{% endif %}>Attributions publiques du Sénégal · Appeldoffres</option>
+            {% endif %}
             <option value="web"{% if not web_available %} disabled{% elif values.get('mode') == 'web' %} selected{% endif %}>Web public{{ ' · connexion à configurer' if not web_available else '' }}</option>
           </select></div>
           <div><label for="mission-limit">Maximum de résultats</label><input id="mission-limit" name="limit" type="number" min="1" max="20" value="{{ values.get('limit', 10) }}" required></div>
         </div>
-        <p id="research-help" class="help">La base filtre par pays et secteur. Pour le web public, donnez un profil sans coordonnées personnelles et relisez la source de chaque résultat avant de l’ajouter.</p>
+        <p id="research-help" class="help">La base et les attributions filtrent par pays et activité. Le web public prend aussi en compte le profil et le signal saisis. Relis chaque source avant de retenir une entreprise.</p>
         <button>Lancer la recherche</button>
       </form>
     </section>
@@ -45,21 +70,16 @@
       {% if missions %}<ul class="items">
         {% for item in missions %}<li class="product-row">
           <div><a class="item-title" href="/agents/missions/{{ item.id }}">{{ item.sector }} · {{ countries[item.country] }}</a>
-          <div class="muted">{{ item.product_name }} · {{ 'Web public' if item.mode == 'web' else 'Base entreprises' }} · {{ item.created_at[:10] }}</div></div>
+          <div class="muted">{{ item.product_name }} · {{ providers[item.provider] }} · {{ item.created_at[:10] }}</div></div>
           <span class="tag {{ 'pending' if item.status == 'failed' else 'neutral' }}">{{ statuses[item.status] }}</span>
         </li>{% endfor %}
       </ul>{% else %}<div class="empty-state"><p>La première recherche apparaîtra ici.</p></div>{% endif %}
     </section>
   </div>
-  <section class="panel" id="direction">
+  <div class="stack" id="direction">
+  <section class="panel">
     <h2>Agent de direction commerciale</h2>
-    <form class="filters compact-filter" method="get" action="/agents#direction" aria-label="Choisir le produit pour le suivi commercial">
-      <div><label for="commercial-product">Produit</label><select id="commercial-product" name="product">
-        <option value="0">Tous les produits</option>
-        {% for product in products %}<option value="{{ product.id }}"{% if product.id == product_id %} selected{% endif %}>{{ product.name }}</option>{% endfor %}
-      </select></div>
-      <button class="secondary">Afficher</button>
-    </form>
+    <p class="muted">{{ scope_product.name if scope_product else 'Tout le portefeuille' }} · {{ countries[country] if country else 'Tous les pays' }}</p>
     <div class="observation results">
       <h3>Prochaine décision proposée</h3>
       {% if due %}<p>Traiter la prochaine échéance de <strong>{{ due[0].prospect_name }}</strong>.</p>
@@ -70,8 +90,8 @@
         <a href="/crm/{{ promising[0].id }}#actions">Voir la prochaine action</a>
       {% elif demos %}<p>Vérifier l’activation de la démo de <strong>{{ demos[0].prospect_name }}</strong>.</p>
         <a href="/demos/{{ demos[0].id }}">Ouvrir la démo</a>
-      {% elif missions and missions[0].status == 'ready' %}<p>Examiner les entreprises de la dernière mission avant de préparer un premier contact.</p>
-        <a href="/agents/missions/{{ missions[0].id }}">Examiner les résultats</a>
+      {% elif review_mission %}<p>Examiner {{ review_mission.remaining }} résultat{{ 's' if review_mission.remaining != 1 else '' }} de la mission <strong>{{ review_mission.product_name }} · {{ review_mission.sector }}</strong>.</p>
+        <a href="/agents/missions/{{ review_mission.id }}">Examiner les résultats</a>
       {% else %}<p>Choisir un segment à prospecter pour ouvrir les premières opportunités.</p>
         <a href="#prospection">Créer une mission</a>{% endif %}
     </div>
@@ -81,8 +101,42 @@
       <li class="product-row"><a class="item-title" href="/crm?product={{ product_id }}">Opportunités ouvertes</a><span class="tag neutral">{{ daily_counts.open }}</span></li>
       <li class="product-row"><a class="item-title" href="/demos?product={{ product_id }}">Démos en cours</a><span class="tag neutral">{{ daily_counts.demos }}</span></li>
     </ul>
-    {% if product_id %}<p><a href="/products/{{ product_id }}/strategy">Préparer le plan marketing du produit</a></p>{% endif %}
     <p class="help">Les priorités se recalculent à partir du CRM. Les relances éligibles rejoignent la file des brouillons. Chaque envoi exige votre validation.</p>
   </section>
+  {% if scope_product %}
+  <section class="panel">
+    <div class="card-heading"><h2>Argumentaire et cible</h2><a href="/products/{{ product_id }}/strategy">Plan marketing</a></div>
+    {% if capabilities %}
+      <h3 class="results">Capacités approuvées</h3>
+      <ul class="source-links">{% for capability in capabilities %}<li>{{ capability.claim }}</li>{% endfor %}</ul>
+    {% else %}
+      <p><a href="/products/{{ product_id }}#analyse">Vérifier les capacités de ce produit</a></p>
+    {% endif %}
+    {% if profiles %}
+      {% for profile in profiles %}
+        <details class="observation results">
+          <summary>{{ profile.name }} · {{ countries[profile.country] }}</summary>
+          <p>{{ profile.organizations }}</p>
+          <dl class="details">
+            <dt>Décideur visé</dt><dd>{{ profile.decision_role }}</dd>
+            <dt>Signal à rechercher</dt><dd>{{ profile.signal }}</dd>
+            <dt>Question d’ouverture</dt><dd>{{ profile.question }}</dd>
+          </dl>
+          {% if profile.recommended_sources %}
+            <h3>Sources du profil</h3>
+            <ul class="source-links">
+              {% for source in profile.recommended_sources %}
+                <li><a href="/sources#source-{{ source.slug }}">{{ source.name }}</a>{% if source.mode == 'reference' %} · consultation{% endif %}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </details>
+      {% endfor %}
+    {% else %}
+      <p><a href="/profiles/new?product={{ product_id }}">Définir un profil pour ce produit</a></p>
+    {% endif %}
+  </section>
+  {% endif %}
+  </div>
 </div>
 {% endblock %}

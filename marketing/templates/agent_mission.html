@@ -1,61 +1,103 @@
 {% extends "base.html" %}
 {% block title %}Mission de prospection · Torodo{% endblock %}
 {% block content %}
-<a class="back" href="/agents?product={{ mission.product_id }}">← Agents</a>
+<a class="back" href="/agents?product={{ mission.product_id }}&amp;country={{ mission.country }}">← Agents</a>
 <header class="page-heading record-heading">
   <div><h1>{{ mission.sector }} · {{ countries[mission.country] }}</h1>
-  <p class="page-intro">{{ mission.product_name }} · {{ 'Web public' if mission.mode == 'web' else 'Base entreprises Torodo' }}</p></div>
+  <p class="page-intro">{{ mission.product_name }} · {{ providers[mission.provider] }}</p></div>
   <span class="tag {{ 'pending' if mission.status == 'failed' else 'neutral' }}">{{ statuses[mission.status] }}</span>
 </header>
-{% if mission.target or mission.signal %}
+{% if mission.profile_name or mission.target or mission.signal %}
 <section class="panel" aria-labelledby="mission-criteria">
   <h2 id="mission-criteria">Critères de recherche</h2>
   <dl class="details">
-    {% if mission.target %}<dt>Profil</dt><dd>{{ mission.target }}</dd>{% endif %}
+    {% if mission.profile_name %}<dt>Profil client</dt><dd>{{ mission.profile_name }}</dd>{% endif %}
+    {% if mission.target %}<dt>Cible</dt><dd>{{ mission.target }}</dd>{% endif %}
     {% if mission.signal %}<dt>Signal recherché</dt><dd>{{ mission.signal }}</dd>{% endif %}
   </dl>
 </section>
 {% endif %}
-<section class="panel results">
-  <h2>Entreprises à examiner{% if mission.status == 'ready' %} · {{ candidates|length }}{% endif %}</h2>
+{% set prepared = candidates|selectattr('draft_id')|list %}
+{% set pending = candidates|rejectattr('draft_id')|rejectattr('dismissed')|list %}
+<section class="panel results" id="resultats-mission">
+  <div class="card-heading">
+    <h2>Entreprises repérées{% if mission.status == 'ready' %} · {{ candidates|length }}{% endif %}</h2>
+    {% if prepared %}<a href="#brouillons-mission">{{ prepared|length }} brouillon{{ 's' if prepared|length != 1 else '' }} à consulter</a>{% endif %}
+  </div>
   {% if mission.status == 'failed' %}
     <p class="alert" role="status">{{ mission.error }}</p>
   {% elif mission.status in ('queued', 'running') %}
     <p role="status">{{ 'La recherche est en cours. Actualisez cette page pour voir les résultats.' if mission.status == 'running' else 'La recherche est planifiée. Vous pouvez aussi la lancer maintenant.' }}</p>
   {% elif not candidates %}
-    <div class="empty-state"><p>Aucune entreprise avec une source admissible pour cette recherche.</p><a href="/agents?product={{ mission.product_id }}#prospection">Modifier les critères</a></div>
+    <div class="empty-state results"><p>Aucune entreprise avec une source admissible pour cette recherche.</p><a href="/agents?product={{ mission.product_id }}&amp;country={{ mission.country }}#prospection">Modifier les critères</a></div>
   {% endif %}
-  {% if mission.status in ('queued', 'failed') and web_available %}
+  {% if mission.status in ('queued', 'failed') and (mission.provider == 'market' or web_available) %}
     <form method="post" action="/agents/missions/{{ mission.id }}/run">
       <input type="hidden" name="token" value="{{ csrf }}"><button>{{ 'Relancer la recherche' if mission.status == 'failed' else 'Lancer maintenant' }}</button>
     </form>
   {% endif %}
   {% if mission.status in ('queued', 'running') %}<a class="utility-link" href="/agents/missions/{{ mission.id }}">Actualiser les résultats</a>{% endif %}
-  {% if mission.status == 'ready' and candidates and mission.mode == 'web' %}
-    <p class="help">Ouvrez la source et vérifiez le fait avant de retenir une entreprise. L’hypothèse de pertinence reste à confirmer.</p>
+  {% if mission.status == 'ready' and mission.scanned is not none %}
+    <p class="help">{{ mission.scanned }} attributions examinées dans les pages consultées. Seuls les résultats avec une entreprise nommée et un lien vers une publication sont retenus.</p>
+  {% endif %}
+  {% if pending %}
+    <p class="help">Relis les sources, puis sélectionne jusqu’à {{ batch_size }} entreprises pour préparer des brouillons. Les brouillons restent à valider.</p>
   {% endif %}
   {% for item in candidates %}
-    <article class="observation">
-      <div class="card-heading"><h3>{{ item.name }}</h3><span class="tag neutral">{{ item.sector }}</span></div>
+    <article class="observation" id="resultat-{{ item.id }}">
+      <div class="card-heading"><h3>{{ item.name }}</h3>{% if item.sector %}<span class="tag neutral">{{ item.sector }}</span>{% endif %}</div>
       <dl class="details">
-        <dt>{{ 'Fait proposé' if mission.mode == 'web' else 'Provenance' }}</dt><dd>{{ item.fact }}</dd>
-        <dt>{{ 'Hypothèse de pertinence' if mission.mode == 'web' else 'Correspondance' }}</dt><dd>{{ item.fit }}</dd>
-        <dt>{{ 'Source consultée le' if mission.mode == 'web' else 'Repérée le' }}</dt>
+        <dt>{{ 'Fait proposé' if mission.provider == 'web' else 'Fait ou provenance' }}</dt><dd>{{ item.fact }}</dd>
+        <dt>{{ 'Hypothèse de pertinence' if mission.provider == 'web' else 'Correspondance' }}</dt><dd>{{ item.fit }}</dd>
+        {% if item.publisher %}<dt>Publication</dt><dd>{{ item.publisher }}{% if item.publication_year %} · {{ item.publication_year }}{% endif %}</dd>{% endif %}
+        {% if item.reference %}<dt>Référence</dt><dd>{{ item.reference }}</dd>{% endif %}
+        <dt>{{ 'Repérée le' if mission.provider == 'directory' else 'Source consultée le' }}</dt>
         <dd><time datetime="{{ item.observed_on }}">{{ item.observed_on }}</time> · <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a></dd>
       </dl>
-      {% if item.company_id %}
-        <a class="button-link secondary" href="/entreprises/{{ item.company_id }}?product={{ mission.product_id }}&amp;country={{ mission.country }}&amp;sector={{ mission.sector|urlencode }}">Ouvrir la fiche entreprise</a>
+      {% if item.draft_id %}
+        <p><a class="button-link secondary" href="/crm/{{ item.opportunity_id }}/outreach/{{ item.draft_id }}">Ouvrir le brouillon</a></p>
+      {% elif not item.dismissed %}
+        <label class="checkbox"><input type="checkbox" form="mission-batch" name="result_ids" value="{{ item.id }}">
+          Préparer un brouillon pour {{ item.name }}</label>
       {% else %}
-        {% if item.prospect_id %}<p><a href="/prospects/{{ item.prospect_id }}">Voir le prospect dans le CRM</a></p>{% endif %}
-        <form method="post" action="/agents/missions/{{ mission.id }}/results/{{ item.id }}">
+        <p><span class="tag neutral">Écartée</span></p>
+      {% endif %}
+      {% if not item.draft_id %}
+        <form method="post" action="/agents/missions/{{ mission.id }}/results/{{ item.id }}/decision">
           <input type="hidden" name="token" value="{{ csrf }}">
-          <div class="inline-links">
-            <button name="action" value="draft">Retenir et préparer un brouillon</button>
-            {% if not item.prospect_id %}<button class="secondary" name="action" value="prospect">Ajouter au CRM</button>{% endif %}
-          </div>
+          <button class="secondary" name="action" value="{{ 'restore' if item.dismissed else 'dismiss' }}">{{ 'Réexaminer' if item.dismissed else 'Écarter ce résultat' }}</button>
         </form>
+      {% endif %}
+      {% if item.prospect_id %}<p><a href="/prospects/{{ item.prospect_id }}">Voir le prospect dans le CRM</a></p>
+      {% elif item.company_id %}
+        <p><a href="/entreprises/{{ item.company_id }}?product={{ mission.product_id }}&amp;country={{ mission.country }}&amp;sector={{ mission.sector|urlencode }}">Ouvrir la fiche entreprise</a></p>
       {% endif %}
     </article>
   {% endfor %}
 </section>
+{% if pending %}
+<section class="panel results" aria-labelledby="mission-batch-title">
+  <h2 id="mission-batch-title">Préparer les brouillons sélectionnés</h2>
+  <form id="mission-batch" method="post" action="/agents/missions/{{ mission.id }}/batch">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    {% if capacities %}
+      <label for="batch-capacity">Capacité approuvée à citer</label>
+      <select id="batch-capacity" name="capacity_id">
+        <option value="0">Proposer un échange exploratoire</option>
+        {% for capacity in capacities %}<option value="{{ capacity.id }}">{{ capacity.claim }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    <p class="help">Chaque brouillon reprend la preuve du prospect et le profil du produit. Le destinataire et son accord se renseignent à l’étape de validation.</p>
+    <button>Préparer la sélection</button>
+  </form>
+</section>
+{% endif %}
+{% if prepared %}
+<section class="panel results" id="brouillons-mission">
+  <h2>Brouillons de cette mission</h2>
+  <ul class="items">{% for item in prepared %}
+    <li class="product-row"><a class="item-title" href="/crm/{{ item.opportunity_id }}/outreach/{{ item.draft_id }}">{{ item.name }}</a></li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
 {% endblock %}

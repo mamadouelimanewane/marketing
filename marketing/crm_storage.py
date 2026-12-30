@@ -158,21 +158,21 @@ class CRMStorage:
                 record_task(db, opportunity_id, kind, title, due)
             return opportunity_id
 
-    def board(self, product_id, stage):
+    def board(self, product_id, stage, country=""):
         today = date.today()
         with self.store.connect() as db:
             records = db.execute(OPPORTUNITIES + """
-                WHERE (? = 0 OR o.product_id = ?) AND (? = '' OR o.stage = ?)
+                WHERE (? = 0 OR o.product_id = ?) AND (? = '' OR o.stage = ?) AND (? = '' OR a.country = ?)
                 ORDER BY COALESCE(t.due_on, '9999-12-31'), o.id DESC
-            """, (product_id, product_id, stage, stage)).fetchall()
+            """, (product_id, product_id, stage, stage, country, country)).fetchall()
             due = db.execute("""
                 SELECT t.*, o.product_id, d.name AS product_name, p.name AS prospect_name
                 FROM crm_tasks t JOIN opportunities o ON o.id = t.opportunity_id
                 JOIN prospects p ON p.id = o.prospect_id JOIN products d ON d.id = o.product_id
                 WHERE t.completed_at IS NULL AND o.stage NOT IN ('won', 'lost') AND t.due_on <= ?
-                      AND (? = 0 OR o.product_id = ?) AND (? = '' OR o.stage = ?)
+                      AND (? = 0 OR o.product_id = ?) AND (? = '' OR o.stage = ?) AND (? = '' OR p.country = ?)
                 ORDER BY t.due_on, t.id
-            """, (today.isoformat(), product_id, product_id, stage, stage)).fetchall()
+            """, (today.isoformat(), product_id, product_id, stage, stage, country, country)).fetchall()
         enriched = [{**dict(row), "score": score_factors(row, today)["total"]} for row in records]
         return enriched, due
 
