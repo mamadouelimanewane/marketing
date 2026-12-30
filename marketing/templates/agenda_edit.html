@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}{% if item_id %}Modifier un jalon{% else %}Ajouter un jalon{% endif %} · Torodo{% endblock %}
+{% block content %}
+<a href="/assistant{% if item.starts_on %}?month={{ item.starts_on[:7] }}{% endif %}">Retour à l’agenda</a>
+<h1>{% if item_id %}Modifier le jalon{% else %}Ajouter un jalon{% endif %}</h1>
+<form method="post" class="panel agenda-edit">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ item.revision|default(0) }}">
+  <div><label for="agenda-title">Titre</label><input id="agenda-title" name="title" maxlength="120" value="{{ item.title|default('') }}" required></div>
+  <div class="form-grid">
+    <div>
+      <label for="agenda-product">Produit</label>
+      <select id="agenda-product" name="product_id" required>
+        <option value="">Choisir un produit</option>
+        {% for option in products %}<option value="{{ option.id }}"{% if item.product_id == option.id %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div><label for="agenda-kind">Type</label><select id="agenda-kind" name="kind">{% for key, label in kinds.items() %}<option value="{{ key }}"{% if item.kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="agenda-status">Statut</label><select id="agenda-status" name="status">{% for key, label in statuses.items() %}<option value="{{ key }}"{% if item.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="form-grid">
+    <div><label for="agenda-start">Début</label><input id="agenda-start" name="starts_on" type="date" value="{{ item.starts_on|default('') }}"></div>
+    <div><label for="agenda-end">Fin de la période</label><input id="agenda-end" name="ends_on" type="date" value="{{ item.ends_on|default('') }}"></div>
+    <div><label for="agenda-time">Heure de Dakar</label><input id="agenda-time" name="starts_at" type="time" value="{{ item.starts_at|default('') }}"></div>
+  </div>
+  <div><label for="agenda-participant">Interlocuteur ou équipe</label><input id="agenda-participant" name="participant" maxlength="200" value="{{ item.participant|default('') }}"></div>
+  <div><label for="agenda-next">Prochaine action</label><textarea id="agenda-next" name="next_action" maxlength="500" rows="2">{{ item.next_action|default('') }}</textarea></div>
+  <div><label for="agenda-preparation">Préparation et décisions</label><textarea id="agenda-preparation" name="preparation" maxlength="4000" rows="7">{{ item.preparation|default('') }}</textarea></div>
+  <div><label for="agenda-resource">Lien de travail</label><input id="agenda-resource" name="resource" maxlength="900" value="{{ item.resource|default('') }}" placeholder="/agents/missions/3 ou https://…"></div>
+  <button type="submit" class="button">Enregistrer</button>
+</form>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Assistant et agenda · Torodo{% endblock %}
+{% macro time_span(item) -%}
+  {% if item.starts_on %}<time datetime="{{ item.starts_on }}">{{ item.starts_on[8:10] }}/{{ item.starts_on[5:7] }}/{{ item.starts_on[:4] }}</time>{% if item.ends_on and item.ends_on != item.starts_on %} au <time datetime="{{ item.ends_on }}">{{ item.ends_on[8:10] }}/{{ item.ends_on[5:7] }}/{{ item.ends_on[:4] }}</time>{% endif %}{% if item.starts_at %} · {{ item.starts_at }}{% endif %}{% else %}Date à fixer{% endif %}
+{%- endmacro %}
+{% macro card(item) %}
+  <article class="panel agenda-item" id="jalon-{{ item.id }}">
+    <div class="agenda-item-meta">
+      <span>{{ item.product_name }} · {{ kinds[item.kind] }}</span>
+      <span class="tag{% if item.status == 'proposed' %} pending{% elif item.status == 'cancelled' %} neutral{% endif %}">{{ statuses[item.status] }}</span>
+    </div>
+    <h3>{{ item.title }}</h3>
+    <p class="agenda-time">{{ time_span(item) }}{% if item.participant %} · {{ item.participant }}{% endif %}</p>
+    {% if item.next_action %}<p><strong>Prochaine action</strong> {{ item.next_action }}</p>{% endif %}
+    {% if item.preparation %}
+    <details>
+      <summary>Préparation</summary>
+      <p class="agenda-notes">{{ item.preparation }}</p>
+    </details>
+    {% endif %}
+    <div class="actions">
+      <a href="/assistant/{{ item.id }}/edit">Modifier</a>
+      {% if item.resource %}<a href="{{ item.resource }}">Ouvrir la ressource</a>{% endif %}
+    </div>
+  </article>
+{% endmacro %}
+{% block content %}
+<div class="agenda-heading">
+  <div>
+    <h1>Assistant et agenda</h1>
+    <p class="muted">Présentations, travail produit et campagnes · heure de Dakar</p>
+  </div>
+  <a class="button-link" href="/assistant/new?product={{ product }}">Ajouter un jalon</a>
+</div>
+<div class="agenda-overview">
+  <section class="panel agenda-calendar" aria-labelledby="month-title">
+    <header class="agenda-heading">
+      <h2 id="month-title">{{ month_name|capitalize }}</h2>
+      <div class="agenda-month-links">
+        {% if previous %}<a href="/assistant?{{ previous }}" aria-label="Mois précédent">‹</a>{% endif %}
+        {% if following %}<a href="/assistant?{{ following }}" aria-label="Mois suivant">›</a>{% endif %}
+      </div>
+    </header>
+    <table>
+      <caption class="sr-only">Début des jalons du mois de {{ month_name }}</caption>
+      <thead><tr>{% for day in ('Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.') %}<th scope="col">{{ day }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for week in weeks %}
+        <tr>{% for day in week %}
+          <td{% if not day.current %} class="agenda-outside"{% endif %}>
+            {% if day.ids and day.current %}
+            <a href="#jalon-{{ day.ids[0] }}" aria-label="{{ day.number }} {{ month_name }}, {{ day.ids|length }} jalon{% if day.ids|length > 1 %}s{% endif %}"{% if day.today %} aria-current="date"{% endif %}>{{ day.number }} <span>{{ day.ids|length }}</span></a>
+            {% else %}<span{% if day.today %} aria-current="date"{% endif %}>{{ day.number }}</span>{% endif %}
+          </td>
+        {% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel agenda-next" aria-labelledby="upcoming-title">
+    <h2 id="upcoming-title">À préparer</h2>
+    <form action="/assistant" method="get" class="agenda-filter">
+      <input type="hidden" name="month" value="{{ month }}">
+      <div>
+        <label for="agenda-product">Produit</label>
+        <select id="agenda-product" name="product">
+          <option value="0">Tous les produits</option>
+          {% for option in products %}<option value="{{ option.id }}"{% if product == option.id %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="secondary">Filtrer</button>
+    </form>
+    {% if upcoming %}
+    <ul class="agenda-upcoming">
+      {% for item in upcoming %}
+      <li>
+        <span class="muted">{{ item.product_name }} · {{ time_span(item) }}</span>
+        <a href="{% if item.id in items|map(attribute='id')|list %}#jalon-{{ item.id }}{% else %}/assistant?month={{ item.starts_on[:7] }}&amp;product={{ product }}#jalon-{{ item.id }}{% endif %}">{{ item.title }}</a>
+        {% if item.next_action %}<span>{{ item.next_action }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">Aucun jalon à venir pour cette sélection.</p>{% endif %}
+  </section>
+</div>
+<section class="agenda-list" aria-labelledby="agenda-items-title">
+  <h2 id="agenda-items-title">Jalons de {{ month_name }}</h2>
+  {% for item in items %}{{ card(item) }}{% else %}<p class="muted">Aucun jalon sur cette période.</p>{% endfor %}
+</section>
+{% if undated %}
+<section class="agenda-list" aria-labelledby="undated-title">
+  <h2 id="undated-title">À programmer</h2>
+  {% for item in undated %}{{ card(item) }}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}
