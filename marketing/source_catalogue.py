@@ -114,6 +114,47 @@ SOURCES = (
      "Consulter les statistiques agrégées par zone pour vérifier le segment. Ne pas en déduire l’âge ou le revenu d’une personne."),
 )
 
+GRAVITY_SOURCES = (
+    ("sn-adepme", "ADEPME · Programmes d’accompagnement", "SN", "directory",
+     "https://adepme.sn/", "", "reference",
+     "Repérer les programmes, les cohortes et les filières publiquement cités par l’agence."),
+    ("sn-senegal-pme", "Sénégal PME · Réseau d’accompagnement", "SN", "directory",
+     "https://samaformalisation.senegalpme.sn/accompagnement/", "", "reference",
+     "Repérer les chambres consulaires, incubateurs et réseaux professionnels. Vérifier chaque organisation sur une publication autorisée."),
+    ("sn-cetud", "CETUD · Réseaux de transport", "SN", "directory",
+     "https://cetud.sn/reseaux-de-transport/", "", "reference",
+     "Identifier les réseaux de transport et les projets documentés. Regarder aussi les avis publics lorsqu’un besoin précis est annoncé."),
+    ("sn-port-dakar", "Port autonome de Dakar · Services et actualités", "SN", "directory",
+     "https://www.portdakar.sn/fr", "", "reference",
+     "Consulter les projets et acteurs portuaires nommés dans les publications publiques."),
+    ("sn-dgid-foncier", "DGID Sénégal · Démarches foncières", "SN", "directory",
+     "https://www.dgid.sn/particuliers", "", "reference",
+     "Identifier les parcours fonciers publics pour qualifier un besoin métier. Rechercher les organisations via leurs propres annonces publiques."),
+    ("sn-apix", "APIX · Investir au Sénégal", "SN", "directory",
+     "https://investinsenegal.sn/apix-s-a/presentation-de-apix-s-a/", "", "reference",
+     "Consulter les programmes et démarches d’investissement. Pour le suivi social, limiter la recherche aux organismes et documents publics de projet."),
+    ("sn-artp-qos", "ARTP Sénégal · Qualité de service et couverture", "SN", "directory",
+     "https://artp.sn/observatoire/qualite-de-service/mesure-de-la-couverture-et-de-la-qos", "", "reference",
+     "Repérer les programmes de mesure et les acteurs cités dans les publications publiques du régulateur."),
+    ("sn-aspt", "ASPT · Ressources et destinations touristiques", "SN", "directory",
+     "https://www.visitezlesenegal.com/en/depliants-aspt/", "", "reference",
+     "Identifier les territoires, circuits et organisations touristiques publiquement mentionnés."),
+    ("sn-culture", "Culture Sénégal · Manifestations publiques", "SN", "event",
+     "https://www.culture.gouv.sn/index.php/biennale-de-lart-africain-contemporain/", "", "reference",
+     "Repérer les institutions, lieux et manifestations à partir des ressources publiques du ministère."),
+    ("sn-dakart", "Biennale de Dakar · Programme et lieux", "SN", "event",
+     "https://biennaledakar.org/visiter/", "", "reference",
+     "Identifier les lieux, galeries et institutions associés à une programmation publiée."),
+)
+GRAVITY_SOURCES_CHECKED_ON = "2026-12-30"
+
+
+def source_records():
+    initial = [(*item, VERIFIED_ON) for item in SOURCES]
+    gravity = [(*item, GRAVITY_SOURCES_CHECKED_ON) for item in GRAVITY_SOURCES]
+    return initial + gravity
+
+
 # Clé, titre, priorité, organisations, utilisateur, décideur, signal, question, sources.
 PROFILES = (
     ("btp", "PME du BTP et travaux publics", "Pilote prioritaire",

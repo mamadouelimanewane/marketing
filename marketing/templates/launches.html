@@ -3,10 +3,27 @@
 {% block content %}
 <h1>Lancements de produits</h1>
 <p class="page-intro">Pistes commerciales à vérifier pour le Sénégal. Les adaptations proposées iront dans la feuille de route du produit après validation.</p>
-<div class="cards">
+<section class="panel" id="portefeuille-gravity">
+  <div class="card-heading"><h2>Produits supplémentaires de Gravity</h2>
+  <span class="tag">{{ portfolio_ready }}/{{ portfolio_size }} fiches configurées</span></div>
+  {% if portfolio_ready < portfolio_size %}
+    <p>Ajoute les fiches manquantes et leur profil client pour le Sénégal.</p>
+    <form method="post" action="/launches/gravity">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button>Ajouter le portefeuille Gravity</button>
+    </form>
+  {% else %}
+    <a class="utility-link" href="/agents?country=SN">Ouvrir les agents</a>
+  {% endif %}
+</section>
+<div class="cards results">
 {% for key, launch in launches.items() %}
-  <article class="panel">
-    <h2>{{ launch.name }}</h2>
+  {% set setup = configured.get(key) %}
+  <article class="panel" id="lancement-{{ key }}">
+    <div class="card-heading">
+      <h2>{{ launch.name }}</h2>
+      {% if setup %}<span class="tag">Agents configurés</span>{% endif %}
+    </div>
     <p class="muted">{% if launch.repository %}<code>{{ launch.repository }}</code> · {% endif %}{{ launch.evidence }}</p>
     <dl class="details">
       <dt>Segment de départ</dt><dd>{{ launch.profile }}</dd>
@@ -14,14 +31,18 @@
       <dt>Adaptation à tester</dt><dd>{{ launch.idea }}</dd>
     </dl>
     <ul class="source-links" aria-label="Sources de repérage">
-    {% for slug in launch.sources if slug in sources %}
+    {% for slug in (setup.profile.sources if setup else launch.sources) if slug in sources %}
       <li><a href="/sources#source-{{ slug }}">{{ sources[slug].name }}</a></li>
     {% endfor %}
     </ul>
-    <form method="post" action="/launches/{{ key }}">
-      <input type="hidden" name="token" value="{{ csrf }}">
-      <button class="secondary">Préparer le lancement</button>
-    </form>
+    {% if setup %}
+      <a class="utility-link" href="/agents?product={{ setup.product_id }}&amp;country=SN">Ouvrir les agents</a>
+    {% else %}
+      <form method="post" action="/launches/{{ key }}">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <button class="secondary">Préparer le lancement</button>
+      </form>
+    {% endif %}
   </article>
 {% endfor %}
 </div>

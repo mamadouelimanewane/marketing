@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 
 from marketing.app import create_app
 from marketing.companies import HEADERS
+from marketing.launch_catalogue import GRAVITY_PORTFOLIO, LAUNCHES
 from marketing.prospect_storage import ProspectStorage
+from marketing.source_catalogue import GRAVITY_SOURCES
 from marketing.storage import Storage
 
 
@@ -194,6 +196,35 @@ class AgentTests(unittest.TestCase):
             proof = db.execute("SELECT signal, publication_year, reference, upstream FROM prospect_observations").fetchone()
             self.assertEqual([proof["signal"], proof["publication_year"], proof["reference"], proof["upstream"]],
                              ["attribution", "2025", "REF-FICTIVE", "Registre public de test"])
+
+    def test_gravity_portfolio_registers_sources_products_and_profiles_idempotently(self):
+        manual_id = self.store.add_product("LexPremium")
+        with self.store.connect() as db:
+            db.execute("UPDATE products SET value = 'Présentation relue.' WHERE id = ?", (manual_id,))
+            for source in GRAVITY_SOURCES:
+                db.execute("DELETE FROM prospect_sources WHERE slug = ?", (source[0],))
+        self.assertEqual(self.client.post("/launches/gravity", data={"token": "invalide"}).status_code, 403)
+        for _ in range(2):
+            installed = self.post("/launches/gravity")
+            self.assertEqual(installed.status_code, 200)
+            count = len(GRAVITY_PORTFOLIO)
+            self.assertIn(f"{count}/{count} fiches configurées", installed.text)
+        products = {row["name"]: row for row in self.store.catalogue()}
+        self.assertEqual(len(products), 1 + len(GRAVITY_PORTFOLIO))
+        self.assertEqual(products["LexPremium"]["value"], "Présentation relue.")
+        self.assertEqual(products["InfraSénégal"]["stage"], "Prototype")
+        for key in GRAVITY_PORTFOLIO:
+            preset = LAUNCHES[key]
+            current, = ProspectStorage(self.store).profiles(products[preset.name]["id"], "SN")
+            self.assertEqual(current["name"], preset.profile)
+            self.assertEqual(tuple(current["sources"]), preset.sources)
+        app = self.client.get(f'/agents?product={products["Dentiste Lite"]["id"]}&country=SN')
+        self.assertIn("Cabinets dentaires et centres d’odontologie", app.text)
+        self.assertIn("Ordre des chirurgiens-dentistes", app.text)
+        self.assertNotIn("Consignation maritime et logistique portuaire", app.text)
+        with self.store.connect() as db:
+            for table in ("prospects", "outreach_drafts", "outreach_sends"):
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
 
 
 if __name__ == "__main__":

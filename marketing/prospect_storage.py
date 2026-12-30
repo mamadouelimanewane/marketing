@@ -2,7 +2,7 @@ import json
 from uuid import uuid4
 
 from .launch_catalogue import LAUNCHES
-from .source_catalogue import PROFILES, SOURCES, VERIFIED_ON
+from .source_catalogue import PROFILES, source_records
 from .source_directory import url_key
 
 
@@ -91,13 +91,16 @@ CREATE TABLE IF NOT EXISTS prospect_imports (
 """
 
 
+SOURCE_INSERT = """
+    INSERT OR IGNORE INTO prospect_sources(slug, name, country, category, url, terms_url, mode, usage, checked_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
+
 def initialize_prospecting(db):
     db.executescript(SCHEMA)
     db.execute(DIRECTORY_SCHEMA)
-    db.executemany("""
-        INSERT OR IGNORE INTO prospect_sources(slug, name, country, category, url, terms_url, mode, usage, checked_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, [(*source, VERIFIED_ON) for source in SOURCES])
+    db.executemany(SOURCE_INSERT, source_records())
     pilot = db.execute("SELECT id FROM products WHERE name = 'Appeldoffres'").fetchone()
     if pilot:
         db.executemany("""
@@ -195,28 +198,47 @@ class ProspectStorage:
             return profile_id
 
     def prepare_launch(self, key):
-        launch = LAUNCHES[key]
+        return self.prepare_launches((key,))[0]
+
+    def prepare_launches(self, keys):
+        launches = [(key, LAUNCHES[key]) for key in keys]
+        required = {slug for _, launch in launches for slug in launch.sources}
+        installed = []
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            product = db.execute("SELECT id FROM products WHERE name = ?", (launch.name,)).fetchone()
-            if product:
-                product_id = product["id"]
-            else:
-                product_id = db.execute(
-                    "INSERT INTO products(name, markets, audience) VALUES (?, 'Sénégal', ?)",
-                    (launch.name, launch.audience),
-                ).lastrowid
-                self.store.audit(db, product_id, "Fiche de lancement préparée")
-            if key != "appel" or not db.execute(
-                "SELECT 1 FROM client_profiles WHERE product_id = ? AND country = 'SN'", (product_id,)
-            ).fetchone():
-                db.execute("""
-                    INSERT OR IGNORE INTO client_profiles(product_id, slug, country, name, priority, organizations,
-                        user_role, decision_role, signal, question, sources)
-                    VALUES (?, ?, 'SN', ?, 'À tester', ?, ?, ?, ?, ?, ?)
-                """, (product_id, f"launch-{key}", launch.profile, launch.audience, launch.user,
-                      launch.buyer, launch.signal, launch.question, json.dumps(launch.sources)))
-            return product_id
+            available = {row["slug"] for row in db.execute("SELECT slug FROM prospect_sources").fetchall()}
+            aliases = {}
+            for source in source_records():
+                slug, _, _, _, url, *_ = source
+                if slug in required - available:
+                    db.execute(SOURCE_INSERT, source)
+                    registered = db.execute("SELECT slug, country FROM prospect_sources WHERE url = ?", (url,)).fetchone()
+                    if registered and registered["country"] in {"", "SN"}:
+                        aliases[slug] = registered["slug"]
+            if required - available - aliases.keys():
+                raise ValueError("Certaines sources du portefeuille sont introuvables.")
+            for key, launch in launches:
+                product = db.execute("SELECT id FROM products WHERE name = ?", (launch.name,)).fetchone()
+                if product:
+                    product_id = product["id"]
+                else:
+                    product_id = db.execute("""
+                        INSERT INTO products(name, markets, audience, value, stage)
+                        VALUES (?, 'Sénégal', ?, ?, ?)
+                    """, (launch.name, launch.audience, launch.value, launch.stage)).lastrowid
+                    self.store.audit(db, product_id, "Fiche de lancement préparée")
+                if key != "appel" or not db.execute(
+                    "SELECT 1 FROM client_profiles WHERE product_id = ? AND country = 'SN'", (product_id,)
+                ).fetchone():
+                    linked_sources = tuple(aliases.get(slug, slug) for slug in launch.sources)
+                    db.execute("""
+                        INSERT OR IGNORE INTO client_profiles(product_id, slug, country, name, priority, organizations,
+                            user_role, decision_role, signal, question, sources)
+                        VALUES (?, ?, 'SN', ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (product_id, f"launch-{key}", launch.profile, launch.priority, launch.audience, launch.user,
+                          launch.buyer, launch.signal, launch.question, json.dumps(linked_sources)))
+                installed.append(product_id)
+        return installed
 
     def list_prospects(self, country, source_id, query, page):
         with self.store.connect() as db:

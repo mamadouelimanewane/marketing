@@ -8,7 +8,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from .companies import linked_companies
 from .crm_storage import CRMStorage, PIPELINE, TASK_TYPES
-from .launch_catalogue import INVENTORY, LAUNCHES
+from .launch_catalogue import GRAVITY_PORTFOLIO, INVENTORY, LAUNCHES
 from .prospect_import import (CSV_COLUMNS, CSV_LIMIT, SNAPSHOT_LIMIT, ImportProblem, blocked_source,
                               normalize, parse_csv, parse_snapshot, web_url)
 from .prospect_storage import ProspectStorage
@@ -100,15 +100,37 @@ def routes(store, render, require_csrf):
 
     @router.get("/launches")
     def launches(request: Request):
+        catalogue = {product["name"].casefold(): product["id"] for product in store.catalogue()}
+        sources = {source["slug"]: source for source in prospects.sources()}
+        profiles = {(row["product_id"], row["name"].casefold()): row for row in prospects.profiles(country="SN")}
+        configured = {}
+        for key, launch in LAUNCHES.items():
+            product_id = catalogue.get(launch.name.casefold())
+            profile = profiles.get((product_id, launch.profile.casefold()))
+            if profile and profile["sources"] and set(profile["sources"]).issubset(sources):
+                configured[key] = {"product_id": product_id, "profile": profile}
         return view(request, "launches.html", {"launches": LAUNCHES, "inventory": INVENTORY,
-                    "sources": {source["slug"]: source for source in prospects.sources()}})
+                    "sources": sources, "configured": configured, "portfolio_size": len(GRAVITY_PORTFOLIO),
+                    "portfolio_ready": sum(key in configured for key in GRAVITY_PORTFOLIO)})
+
+    @router.post("/launches/gravity")
+    def prepare_gravity_portfolio(token: str = Form()):
+        require_csrf(token)
+        try:
+            prospects.prepare_launches(GRAVITY_PORTFOLIO)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return RedirectResponse("/launches#portefeuille-gravity", status_code=303)
 
     @router.post("/launches/{key}")
     def prepare_launch(key: str, token: str = Form()):
         require_csrf(token)
         if key not in LAUNCHES:
             raise HTTPException(404, "Piste de lancement introuvable.")
-        product_id = prospects.prepare_launch(key)
+        try:
+            product_id = prospects.prepare_launch(key)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return RedirectResponse(f"/profiles?product={product_id}", status_code=303)
 
     def sources_page(request, country="", category="", q="", imported=0, directory_error=None):
