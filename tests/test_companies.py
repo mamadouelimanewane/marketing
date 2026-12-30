@@ -31,10 +31,23 @@ class CompanyProspectingTests(unittest.TestCase):
              "categorie_secteur": "Agroalimentaire"},
             {"onglet": "Chambre", "nom": "Cabinet Horizon", "pays": "Sénégal",
              "categorie_secteur": "Comptabilité"},
+            {"onglet": "Chambre", "nom": "Kora Habitat", "pays": "Bénin",
+             "categorie_secteur": "BTP / Construction et génie civil"},
+            {"onglet": "Chambre", "nom": "Voirie Conakry", "pays": "Guinée",
+             "categorie_secteur": "Travaux publics"},
         ])
         imported = self.client.post("/entreprises/import", data={"token": self.token},
                                     files={"file": ("entreprises.csv", directory.getvalue().encode(), "text/csv")})
         self.assertEqual(imported.status_code, 200)
+
+    def test_works_segment_filters_uemoa_and_keeps_the_company_context(self):
+        result = self.client.get("/entreprises", params={"country": "uemoa", "segment": "travaux", "product": 1})
+        self.assertIn("1 organisation", result.text)
+        self.assertNotIn("Voirie Conakry", result.text)
+        self.assertNotIn("Cabinet Horizon", result.text)
+        link = unescape(re.search(r'href="([^"]+)">Kora Habitat</a>', result.text).group(1))
+        self.assertEqual(parse_qs(urlsplit(link).query)["segment"], ["travaux"])
+        self.assertIn("Construction et génie civil", self.client.get(link).text)
 
     def test_catalogue_filters_create_prospect_and_reusable_draft_without_sending(self):
         results = self.client.get("/entreprises", params={"product": self.agri_product,

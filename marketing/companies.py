@@ -27,6 +27,8 @@ FIELDS = {
 }
 HEADERS = {"onglet", "pays", "nom", "categorie_secteur", *FIELDS}
 ZONES = {**{normalize(name): code for code, name in COUNTRIES.items()}, "regional": ""}
+UEMOA = ("BJ", "BF", "CI", "GW", "ML", "NE", "SN", "TG")
+WORKS = ("btp", "travaux", "construction", "genie civil")
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS directory_companies (
         id INTEGER PRIMARY KEY, country TEXT NOT NULL, name_key TEXT NOT NULL,
@@ -144,11 +146,13 @@ def company_details(db, company_id):
     return company, [{**dict(row), "fields": json.loads(row["fields"])} for row in published]
 
 
-def catalogue_state(q: str = "", country: str = "", sector: str = "", page: int = 1, product: int = 0):
-    if (country not in {"", "regional", *COUNTRIES} or max(len(q), len(sector)) > 150
-            or not 1 <= page <= 10000 or product < 0):
+def catalogue_state(q: str = "", country: str = "", sector: str = "", page: int = 1, product: int = 0,
+                    segment: str = ""):
+    if (country not in {"", "regional", "uemoa", *COUNTRIES} or max(len(q), len(sector)) > 150
+            or not 1 <= page <= 10000 or product < 0 or segment not in {"", "travaux"}):
         raise HTTPException(400, "Filtre invalide.")
-    return {"q": q.strip(), "country": country, "sector": sector.strip(), "page": page, "product": product}
+    return {"q": q.strip(), "country": country, "sector": sector.strip(), "page": page, "product": product,
+            "segment": segment}
 
 
 def associate_prospect(db, company, prospect_id, market):
@@ -219,10 +223,14 @@ def directory_observation(db, company, row, prospect_id):
     """, (prospect_id, source_id, url, fact)).fetchone()["id"]
 
 
-def proof_row(rows, sector):
+def proof_row(rows, sector, segment=""):
     sector_key = normalize(sector)
-    matching = next((row for row in rows if sector_key and sector_key in normalize(row["sector"])), None)
-    return matching or next((row for row in rows if row["sector"]), rows[0] if rows else None)
+    for row in rows:
+        key = normalize(row["sector"])
+        if ((sector_key or segment) and sector_key in key
+                and (not segment or any(term in key for term in WORKS))):
+            return row
+    return next((row for row in rows if row["sector"]), rows[0] if rows else None)
 
 
 def unsent_intro(db, opportunity_id):
@@ -246,23 +254,33 @@ def routes(store, render, require_csrf):
         with store.connect() as db:
             if has_directory(db):
                 sector_key = normalize(sector)
-                filters = (normalize(q), country, "" if country == "regional" else country, sector_key, sector_key)
-                conditions = """
-                    WHERE instr(c.name_key, ?) > 0 AND (? = '' OR c.country = ?)
-                    AND (? = '' OR EXISTS (SELECT 1 FROM directory_company_rows r
+                if country == "uemoa":
+                    markets = UEMOA
+                else:
+                    markets = (("" if country == "regional" else country),) if country else ()
+                market_condition = f"c.country IN ({', '.join('?' for _ in markets)})" if markets else "1"
+                terms = WORKS if state["segment"] else ()
+                segment_condition = " OR ".join("instr(e.sector_key, ?) > 0" for _ in terms) or "1"
+                sector_match = f"instr(e.sector_key, ?) > 0 AND ({segment_condition})"
+                sector_filter = (sector_key, *terms)
+                filter_sector = int(bool(sector_key or terms))
+                filters = (normalize(q), *markets, filter_sector, *sector_filter)
+                conditions = f"""
+                    WHERE instr(c.name_key, ?) > 0 AND {market_condition}
+                    AND (? = 0 OR EXISTS (SELECT 1 FROM directory_company_rows r
                         JOIN source_file_entries e USING (document_id, section, line)
-                        WHERE r.company_id = c.id AND instr(e.sector_key, ?) > 0))
+                        WHERE r.company_id = c.id AND {sector_match}))
                 """
                 total = db.execute("SELECT count(*) FROM directory_companies c " + conditions, filters).fetchone()[0]
-                organizations = db.execute("""
+                organizations = db.execute(f"""
                     SELECT c.*, COALESCE((
                         SELECT e.sector FROM directory_company_rows r
                         JOIN source_file_entries e USING (document_id, section, line)
-                        WHERE r.company_id = c.id AND ? <> '' AND instr(e.sector_key, ?) > 0
+                        WHERE r.company_id = c.id AND ? = 1 AND {sector_match}
                         ORDER BY r.document_id DESC, r.line LIMIT 1
                     ), c.sector) AS displayed_sector FROM directory_companies c
                 """ + conditions + " ORDER BY c.name_key, c.country LIMIT ? OFFSET ?",
-                    (sector_key, sector_key, *filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)).fetchall()
+                    (filter_sector, *sector_filter, *filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)).fetchall()
                 documents = db.execute("""
                     SELECT f.id, f.name, COUNT(*) AS entries FROM directory_company_rows r
                     JOIN source_files f ON f.id = r.document_id GROUP BY f.id, f.name ORDER BY f.id DESC
@@ -307,7 +325,7 @@ def routes(store, render, require_csrf):
                       "selected_product": product, "opportunity": opportunity, "profiles": profiles, "draft": draft,
                       "closed": opportunity and opportunity["stage"] in CLOSED, "capacities": capacities,
                       "selection": urlencode(state), "state": state, "error": error, "added": added,
-                      "entered": entered or {}, "proof": proof_row(rows, state["sector"])}, status)
+                      "entered": entered or {}, "proof": proof_row(rows, state["sector"], state["segment"])}, status)
 
     @router.get("/{company_id}")
     def detail(request: Request, company_id: int, state=Depends(catalogue_state), added: bool = False):
@@ -350,7 +368,8 @@ def routes(store, render, require_csrf):
                 if existing:
                     draft_id = existing["id"]
                 else:
-                    observation_id = directory_observation(db, company, proof_row(rows, state["sector"]), linked_id)
+                    observation_id = directory_observation(
+                        db, company, proof_row(rows, state["sector"], state["segment"]), linked_id)
                     draft_id = OutreachStorage.generate_in_transaction(db, opportunity_id, "intro", None,
                                                                        observation_id, capability_id or None)
             return RedirectResponse(f"/crm/{opportunity_id}/outreach/{draft_id}", status_code=303)

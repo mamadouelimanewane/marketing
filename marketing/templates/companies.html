@@ -14,16 +14,19 @@
   <div><label for="sector">Secteur ou activité</label><input id="sector" name="sector" value="{{ sector }}" placeholder="Ex. BTP" maxlength="150"></div>
   <div><label for="country">Pays</label><select id="country" name="country">
     <option value="">Tous</option>
+    <option value="uemoa"{% if country == 'uemoa' %} selected{% endif %}>UEMOA · 8 pays</option>
     <option value="regional"{% if country == 'regional' %} selected{% endif %}>Multizone</option>
     {% for code, label in countries.items() %}<option value="{{ code }}"{% if code == country %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></div>
   <button><span class="ui-icon icon-search" aria-hidden="true"></span>Filtrer</button>
+  {% if segment %}<input type="hidden" name="segment" value="{{ segment }}">{% endif %}
 </form>
 <section class="panel results" aria-label="Résultats">
   <div class="results-toolbar">
     <h2>{{ '{:,}'.format(total).replace(',', ' ') }} organisation{{ 's' if total != 1 else '' }}</h2>
-    {% if q or country or sector %}<a href="/entreprises?product={{ product }}">Réinitialiser les filtres</a>{% endif %}
+    {% if q or country or sector or segment %}<a href="/entreprises?product={{ product }}">Réinitialiser les filtres</a>{% endif %}
   </div>
+  {% if segment == 'travaux' %}<p class="muted">Repérage BTP, travaux, construction et génie civil à partir des secteurs déclarés. Vérifiez la participation à un marché avant de qualifier une entreprise.</p>{% endif %}
   {% if organizations %}
   <div class="table-wrap record-table" role="region" aria-label="Entreprises filtrées" tabindex="0"><table role="table"><thead><tr role="row"><th scope="col">Organisation</th><th scope="col">Pays</th><th scope="col">Secteur</th><th scope="col">Prospect CRM</th></tr></thead>
     <tbody role="rowgroup">{% for company in organizations %}<tr role="row">
@@ -32,7 +35,7 @@
       <td role="cell" data-label="Prospect CRM">{% if company.prospect_id %}<a class="tag" href="/prospects/{{ company.prospect_id }}">Dans le CRM</a>{% else %}<span class="tag neutral">Hors CRM</span>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<div class="empty-state"><p>Aucune organisation pour ces filtres.</p>{% if q or country or sector %}<a href="/entreprises?product={{ product }}">Effacer les filtres</a>{% endif %}</div>{% endif %}
+  {% else %}<div class="empty-state"><p>Aucune organisation pour ces filtres.</p>{% if q or country or sector or segment %}<a href="/entreprises?product={{ product }}">Effacer les filtres</a>{% endif %}</div>{% endif %}
   {% if page > 1 or more %}<nav aria-label="Pages de résultats" class="inline-links pagination">
     {% if page > 1 %}<a href="?{{ filters }}&amp;page={{ page - 1 }}" rel="prev">← Précédent</a>{% endif %}
     <span>Page {{ page }}</span>
