@@ -2,11 +2,13 @@
 
 import csv
 import io
+import json
 import re
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
+from . import campaign_audiences
 from .prospect_import import ImportProblem, normalize, web_url
 
 
@@ -146,11 +148,19 @@ def routes(store, render, require_csrf):
                                  })
 
     @router.get("/{product_id}")
-    def editor(request: Request, product_id: int, saved: bool = False):
+    def editor(request: Request, product_id: int, saved: bool = False, vague: bool = False):
+        previews = None
         with store.connect() as db:
             db.execute(SCHEMA)
             product, current = model(db, product_id)
-        return render(request, "campaign_model.html", {"product": product, "values": current, "saved": saved})
+            if vague and product["name"] in campaign_audiences.DIRECTORIES:
+                company_ids, _ = campaign_audiences.selection(db, product_id)
+                rows = campaign_audiences.directory_rows(db, product["name"])
+                previews = campaign_audiences.preview_records(rows, company_ids)
+        return render(request, "campaign_model.html", {
+            "product": product, "values": current, "saved": saved, "previews": previews,
+            "has_selection": product["name"] in campaign_audiences.DIRECTORIES,
+        })
 
     @router.post("/{product_id}")
     def save(request: Request, product_id: int, token: str = Form(), revision: int = Form(ge=-1),
@@ -171,8 +181,49 @@ def routes(store, render, require_csrf):
                         revision = campaign_models.revision + 1
                 """, (product_id, entered["subject"], entered["body"]))
         if error:
-            return render(request, "campaign_model.html", {"product": product, "values": entered, "error": error}, 400)
+            return render(request, "campaign_model.html", {"product": product, "values": entered, "error": error,
+                          "has_selection": product["name"] in campaign_audiences.DIRECTORIES}, 400)
         return RedirectResponse(f"/campaigns/modeles/{product_id}?saved=1", status_code=303)
+
+    def available_directory(db, product_id):
+        product = db.execute("SELECT id, name FROM products WHERE id = ?", (product_id,)).fetchone()
+        if not product or product["name"] not in campaign_audiences.DIRECTORIES:
+            raise HTTPException(404, "Sélection de campagne indisponible pour ce produit.")
+        return product, campaign_audiences.directory_rows(db, product["name"])
+
+    @router.get("/{product_id}/selection")
+    def choose_audience(request: Request, product_id: int):
+        with store.connect() as db:
+            product, rows = available_directory(db, product_id)
+            selected, revision = campaign_audiences.selection(db, product_id)
+        countries = dict.fromkeys((row["country"], row["country_name"]) for row in rows)
+        return render(request, "campaign_selection.html", {
+            "product": product, "rows": rows, "countries": sorted(countries, key=lambda country: normalize(country[1])),
+            "selected": set(selected), "revision": revision,
+            "recommendation": campaign_audiences.recommend(rows),
+        })
+
+    @router.post("/{product_id}/selection")
+    def set_audience(product_id: int, token: str = Form(), revision: int = Form(ge=-1),
+                     selected_company: list[int] = Form(default=[])):
+        require_csrf(token)
+        with store.connect() as db:
+            db.execute(campaign_audiences.SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            _, rows = available_directory(db, product_id)
+            chosen = set(selected_company)
+            if not rows or len(chosen) != len(selected_company) or not chosen.issubset({row["id"] for row in rows}):
+                raise HTTPException(400, "La sélection contient une fiche indisponible ou répétée.")
+            _, current = campaign_audiences.selection(db, product_id)
+            if revision != current:
+                raise HTTPException(409, "Cette sélection a été modifiée. Rouvrez-la avant de continuer.")
+            values = campaign_audiences.unique_selection(rows, selected_company)
+            db.execute("""
+                INSERT INTO campaign_audiences(product_id, company_ids, revision) VALUES (?, ?, 0)
+                ON CONFLICT(product_id) DO UPDATE SET company_ids = excluded.company_ids,
+                    revision = campaign_audiences.revision + 1
+            """, (product_id, json.dumps(values)))
+        return RedirectResponse(f"/campaigns/modeles/{product_id}?vague=1", status_code=303)
 
     @router.post("/{product_id}/clientele")
     def parse(product_id: int, token: str = Form(), file: UploadFile = File()):

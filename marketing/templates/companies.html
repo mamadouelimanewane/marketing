@@ -3,7 +3,12 @@
 {% block content %}
 <div class="page-heading record-heading">
   <div><h1>Base entreprises</h1><p class="page-intro">Trouvez des organisations pour un produit et préparez un brouillon depuis leur fiche.</p></div>
-  <div class="inline-links"><a class="button-link secondary" href="/prospects">Voir les prospects</a><a class="utility-link" href="#company-csv" data-reveal>Importer un annuaire</a></div>
+  <div class="inline-links">
+    {% for item in products if item.name == 'Cabinet 360' and item.id == product %}
+    <a class="button-link" href="/campaigns/modeles/{{ item.id }}/selection">Choisir les cabinets de la vague</a>
+    {% endfor %}
+    <a class="button-link secondary" href="/prospects">Voir les prospects</a><a class="utility-link" href="#company-csv" data-reveal>Importer un annuaire</a>
+  </div>
 </div>
 <form class="panel filters directory-filters company-filters" method="get" action="/entreprises" aria-label="Filtrer les entreprises">
   <div><label for="company-product">Produit à présenter</label><select id="company-product" name="product">

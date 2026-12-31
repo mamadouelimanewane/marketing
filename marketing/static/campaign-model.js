@@ -32,6 +32,16 @@ function show() {
   next.disabled = index + 1 >= filtered.length;
 }
 
+function loadAudience(records, status) {
+  allRecords = records;
+  filtered = allRecords;
+  search.value = "";
+  index = 0;
+  navigation.hidden = !records.length;
+  statusText.textContent = status;
+  show();
+}
+
 editor.addEventListener("input", show);
 search.addEventListener("input", () => {
   const normalize = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -66,18 +76,19 @@ upload.addEventListener("submit", async (event) => {
     if (!response.ok || !Array.isArray(result.records)) {
       throw new Error(typeof result.detail === "string" ? result.detail : "Le CSV n’a pas pu être lu.");
     }
-    allRecords = result.records;
-    filtered = allRecords;
-    search.value = "";
-    index = 0;
-    navigation.hidden = false;
-    statusText.textContent = allRecords.length + " organisation(s) · " + result.duplicates + " doublon(s) ignoré(s)"
-      + (result.incomplete ? " · " + result.incomplete + " preuve(s) incomplète(s) omise(s)." : ".");
-    show();
+    loadAudience(result.records, result.records.length + " organisation(s) · " + result.duplicates + " doublon(s) ignoré(s)"
+      + (result.incomplete ? " · " + result.incomplete + " preuve(s) incomplète(s) omise(s)." : "."));
   } catch (error) {
     statusText.textContent = error instanceof SyntaxError ? "Le CSV n’a pas pu être lu." : error.message;
   } finally {
     button.disabled = false;
   }
 });
-show();
+const savedAudience = document.querySelector("#saved-campaign-audience");
+if (savedAudience) {
+  const records = JSON.parse(savedAudience.textContent);
+  loadAudience(records, records.length ? records.length + " aperçu(s) · Vague de février enregistrée."
+    : "Aucun cabinet dans la sélection enregistrée.");
+} else {
+  show();
+}

@@ -213,4 +213,6 @@
 
 @media (max-width: 720px) { .company-layout { grid-template-columns: minmax(0, 1fr); } }
 
+#directory-rows tr[hidden] { display: none; }
+
 @media (max-width: 370px) { .workspace-private { display: none; } }

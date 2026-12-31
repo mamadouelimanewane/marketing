@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Vague de février · {{ product.name }} · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/campaigns/modeles/{{ product.id }}">← Modèle {{ product.name }}</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>Vague de février · {{ product.name }}</h1>
+    <p class="page-intro">Choisissez des cabinets dans l’annuaire avant de relire les aperçus.</p>
+  </div>
+  {% if revision >= 0 %}
+  <a class="button-link secondary" href="/campaigns/modeles/{{ product.id }}?vague=1">Voir l’aperçu enregistré</a>
+  {% endif %}
+</div>
+{% if rows %}
+<script src="/static/campaign-selection.js?v=1" defer></script>
+<script id="campaign-recommendation" type="application/json">{{ recommendation | tojson }}</script>
+<form id="campaign-selection" method="post" class="stack">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <section class="panel" aria-label="Choix des cabinets">
+    <div class="filters">
+      <div>
+        <label for="directory-name">Rechercher un cabinet</label>
+        <input id="directory-name" type="search" autocomplete="off">
+      </div>
+      <div>
+        <label for="directory-country">Pays</label>
+        <select id="directory-country">
+          <option value="">Tous les pays de l’UEMOA</option>
+          {% for code, name in countries %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="directory-status">Vérification</label>
+        <select id="directory-status">
+          <option value="">Tous les statuts</option>
+          <option value="official">Annuaire officiel</option>
+          <option value="other">Autres sources</option>
+          <option value="selected">Sélection actuelle</option>
+        </select>
+      </div>
+    </div>
+    <div class="filters results">
+      <div>
+        <label for="directory-quantity">Nombre de fiches à sélectionner</label>
+        <input id="directory-quantity" type="number" min="1" max="{{ rows | length }}" step="1" value="20">
+      </div>
+      <button id="directory-select-count" type="button" class="secondary">Sélectionner dans les résultats</button>
+      <button id="directory-use-recommendation" type="button" class="secondary">Sélection proposée · Sénégal</button>
+      <button id="directory-clear" type="button" class="secondary">Tout désélectionner</button>
+    </div>
+    <p class="help">La sélection proposée privilégie les cabinets d’expertise comptable inscrits à l’ONECCA, les fiches liées au CRM et les coordonnées publiées. Chaque envoi exige le visa du propriétaire.</p>
+    <p id="directory-count" role="status">{{ selected | length }} sélection(s) · {{ rows | length }} cabinets</p>
+    <button type="submit">Enregistrer et prévisualiser</button>
+  </section>
+  <section class="panel" aria-label="Annuaire Cabinet 360">
+    <div class="table-wrap record-table" role="region" aria-label="Tableau des cabinets" tabindex="0">
+      <table role="table">
+        <thead><tr><th scope="col">Choix</th><th scope="col">Cabinet</th><th scope="col">Pays</th><th scope="col">Activité</th><th scope="col">Source</th></tr></thead>
+        <tbody id="directory-rows">
+        {% for row in rows %}
+          <tr data-country="{{ row.country }}" data-verified="{{ 'official' if row.verified else 'other' }}">
+            <td data-label="Choix"><input type="checkbox" name="selected_company" value="{{ row.id }}" aria-label="Sélectionner {{ row.name }} · {{ row.country_name }}"{% if row.id in selected %} checked{% endif %}></td>
+            <td data-label="Cabinet"><a data-company href="/entreprises/{{ row.id }}?product={{ product.id }}">{{ row.name }}</a>
+              {% if row.prospect_id %}<small> · <a href="/prospects/{{ row.prospect_id }}">Dans le CRM</a></small>{% endif %}</td>
+            <td data-label="Pays">{{ row.country_name }}</td>
+            <td data-label="Activité">{{ row.sector }}</td>
+            <td data-label="Source">
+              {% if row.url %}<a href="{{ row.url }}" rel="noopener noreferrer" target="_blank">{{ 'Annuaire officiel' if row.verified else 'Source publiée' }}</a>
+              {% else %}<span class="muted">Annuaire fourni</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p id="directory-empty" hidden>Aucun cabinet pour ces filtres.</p>
+    <nav class="inline-links pagination results" aria-label="Pages de l’annuaire">
+      <button id="directory-prev" type="button" class="secondary">Précédente</button>
+      <span id="directory-page"></span>
+      <button id="directory-next" type="button" class="secondary">Suivante</button>
+    </nav>
+  </section>
+</form>
+{% else %}
+<p class="empty-state">Importez l’annuaire Cabinet 360 dans la base entreprises pour composer la vague.</p>
+<a class="button-link" href="/entreprises?product={{ product.id }}#company-csv">Ouvrir la base entreprises</a>
+{% endif %}
+{% endblock %}

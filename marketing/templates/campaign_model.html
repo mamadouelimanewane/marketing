@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Modèle de campagne {{ product.name }} · Torodo{% endblock %}
 {% block content %}
-<script src="/static/campaign-model.js?v=1" defer></script>
+<script src="/static/campaign-model.js?v=2" defer></script>
 <a class="back" href="/campaigns/modeles">← Modèles de campagne</a>
 <h1>Modèle de campagne · {{ product.name }}</h1>
 {% if saved %}<p class="approved" role="status">Modèle enregistré.</p>{% endif %}
@@ -27,6 +27,12 @@
   </div>
   <section class="panel">
     <h2>Liste des entreprises</h2>
+    {% if has_selection %}
+    <p><a class="button-link secondary" href="/campaigns/modeles/{{ product.id }}/selection">Choisir les cabinets de la vague de février</a></p>
+    {% endif %}
+    {% if previews is defined and previews is not none %}
+    <script id="saved-campaign-audience" type="application/json">{{ previews | tojson }}</script>
+    {% endif %}
     <form id="campaign-audience" action="/campaigns/modeles/{{ product.id }}/clientele" method="post" enctype="multipart/form-data">
       <input type="hidden" name="token" value="{{ csrf }}">
       <label for="audience-csv">Fichier CSV</label><input id="audience-csv" name="file" type="file" accept=".csv,.tsv,text/csv" required>
