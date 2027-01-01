@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import date, timedelta
 
 from .crm_storage import CLOSED, REPLY_ACTIVITY
 from .demo_storage import now_epoch
 from .outreach_storage import LIST as DRAFT_LIST, PENDING_DRAFT
+from .sales_cycle_store import due_state
 from .source_catalogue import COUNTRIES
 
 
@@ -78,6 +79,30 @@ def results(store, product, group):
             row["label"] = COUNTRIES.get(row["label"], row["label"])
     totals = {name: sum(row[name] for row in rows) for name in METRICS}
     return {"report": rows, "metrics": METRICS, "totals": totals, "losses": losses}
+
+
+def subscription_alerts(store, product):
+    today = date.today()
+    soon = (today + timedelta(days=30)).isoformat()
+    with store.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'customer_subscriptions'").fetchone():
+            return []
+        rows = db.execute("""
+            SELECT s.id, s.status, s.starts_on, s.next_renewal, c.ends_on, v.organization, v.product_name,
+                CASE WHEN c.ends_on <> '' AND c.ends_on < :today THEN c.ends_on
+                     WHEN s.status = 'planned' AND s.starts_on <= :today THEN s.starts_on
+                     WHEN s.status = 'active' AND s.next_renewal <= :soon THEN s.next_renewal
+                     ELSE c.ends_on END AS attention_on
+            FROM customer_subscriptions s JOIN customer_contracts c ON c.id = s.contract_id
+            JOIN quote_versions v ON v.id = c.quote_version_id
+            JOIN opportunities o ON o.id = c.opportunity_id
+            WHERE s.status <> 'cancelled' AND (:product = 0 OR o.product_id = :product)
+                AND ((s.status = 'planned' AND s.starts_on <= :today)
+                    OR (s.status = 'active' AND s.next_renewal <= :soon)
+                    OR (c.ends_on <> '' AND c.ends_on <= :soon))
+            ORDER BY attention_on, s.id LIMIT 5
+        """, {"product": product, "today": today.isoformat(), "soon": soon}).fetchall()
+    return [{**dict(row), "alert": due_state(row, today.isoformat(), soon)} for row in rows]
 
 
 def daily_work(store, crm, product, country=""):

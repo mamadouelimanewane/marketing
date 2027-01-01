@@ -80,6 +80,11 @@ class BillingTests(TestCase):
         self.assertNotIn("Cabinet Fictif du Manguier", self.client.get("/facturation?mode=simulation").text)
 
         bill = recurring.url.path
+        search = self.client.get("/recherche", params={"q": "facture Manguier", "kind": "customers", "product": product})
+        self.assertEqual(search.status_code, 200)
+        self.assertIn(f'href="{bill}"', search.text)
+        other_scope = self.client.get("/recherche", params={"q": "facture Manguier", "kind": "customers", "product": 1})
+        self.assertNotIn(f'href="{bill}"', other_scope.text)
         self.assertEqual(self.post(bill + "/ouvrir-simulation", revision=1).status_code, 409)
         self.assertEqual(self.post(bill + "/reglements-simules", amount="100", channel="bank",
                                    reference="FICTIF-REAL", received_on=self.today, evidence="Référence fictive").status_code, 409)
@@ -92,6 +97,8 @@ class BillingTests(TestCase):
         self.assertIn("Cabinet fictif du Baobab", opened.text)
         self.assertEqual(self.post("/facturation/simulation").url, opened.url)
         self.assertNotIn("Cabinet fictif du Baobab", self.client.get("/facturation").text)
+        search = self.client.get("/recherche", params={"q": "Baobab", "kind": "customers"})
+        self.assertNotIn("Brouillon de facture · Cabinet 360", search.text)
         path = opened.url.path
         revisions = {"revision": 1, "planned_on": self.start, "due_on": self.yesterday, "tax_amount": "0"}
         self.assertEqual(self.post(path, **revisions).status_code, 400)

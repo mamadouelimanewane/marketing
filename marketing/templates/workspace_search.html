@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Recherche · Torodo{% endblock %}
+{% block content %}
+<div class="page-heading record-heading">
+  <div>
+    <h1>Recherche dans Torodo</h1>
+    <p class="page-intro">Retrouvez une fonction, une entreprise ou un dossier.</p>
+  </div>
+</div>
+<form action="/recherche" method="get" role="search" aria-label="Recherche générale" class="panel filters workspace-search-form">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <div class="workspace-query"><label for="search-query">Rechercher</label>
+    <input id="search-query" type="search" name="q" value="{{ query }}" maxlength="150" placeholder="Ex. devis, Cabinet 360, abonnement">
+  </div>
+  <div><label for="search-product">Produit</label><select id="search-product" name="product">
+    <option value="0">Tout le portefeuille</option>
+    {% for item in products %}<option value="{{ item.id }}"{% if product == item.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select></div>
+  <button>Rechercher</button>
+</form>
+{% if has_terms %}
+<nav class="filter-tabs results" aria-label="Catégories de recherche">
+  <a href="{{ search_link('') }}"{% if not kind %} aria-current="page"{% endif %}>Tout</a>
+  {% for key, label in search_groups.items() %}
+  <a href="{{ search_link(key) }}"{% if kind == key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if not has_terms and query %}
+<p class="muted">Saisissez un nom ou un mot-clé pour rechercher dans les dossiers.</p>
+{% endif %}
+<div class="stack results">
+  {% for key, label in search_groups.items() if entries[key] %}
+  <section class="panel" aria-labelledby="search-{{ key }}">
+    <div class="card-heading">
+      <h2 id="search-{{ key }}">{{ 'Fonctions disponibles' if not has_terms else label }}{% if has_terms %} · {{ totals[key] }}{% endif %}</h2>
+      {% if has_terms and not kind and totals[key] > entries[key]|length %}
+      <a href="{{ search_link(key) }}">Voir plus<span class="sr-only"> dans {{ label }}</span></a>
+      {% endif %}
+    </div>
+    <ul class="items {% if key == 'features' and not has_terms %}feature-directory{% endif %}">
+      {% for item in entries[key] %}
+      <li class="product-row">
+        <div><a class="item-title" href="{{ item.href }}">{{ item.title }}</a>
+          <p class="muted">{{ item.detail }}{% if item.country %} · {{ countries.get(item.country, item.country) }}{% endif %}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if kind == key and totals[key] > entries[key]|length %}
+    <p class="help">Affinez les mots-clés pour retrouver le dossier parmi {{ totals[key] }} résultats.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% if not totals.values()|sum %}
+  <section class="empty-state"><p>Aucun résultat dans cette sélection.</p>
+    <a href="/recherche{% if product %}?product={{ product }}{% endif %}">Voir les fonctions disponibles</a>
+  </section>
+  {% endif %}
+</div>
+{% if has_terms and kind in ('', 'companies') %}
+<p class="results"><a href="{{ directory_link }}">Ouvrir la base entreprises avec cette recherche</a></p>
+{% endif %}
+{% endblock %}

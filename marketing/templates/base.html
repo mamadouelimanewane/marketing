@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#102e2a">
   <title>{% block title %}Torodo{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css?v=2">
-  <link rel="stylesheet" href="/static/workspace.css?v=4">
+  <link rel="stylesheet" href="/static/workspace.css?v=5">
   {% if request.url.path.startswith('/assistant') %}<link rel="stylesheet" href="/static/agenda.css?v=1">{% endif %}
   <script src="/static/workspace.js?v=1" defer></script>
 </head>
@@ -59,7 +59,7 @@
           {{ nav() }}
         </details>
       </div>
-      <div class="workspace-toolbar{% if path == '/entreprises' %} directory-toolbar{% endif %}">
+      <div class="workspace-toolbar">
         <div class="location-label">
         {% for group, links in groups %}
           {% for href, label, icon in links if href == area %}
@@ -69,11 +69,17 @@
         {% if area == '/integrations' %}<strong>Connexions des canaux</strong>{% endif %}
         {% if area == '/visa' %}<strong>Visa d’envoi</strong>{% endif %}
         </div>
-        <form class="global-search{% if path == '/entreprises' %} directory-search-active{% endif %}" action="/entreprises" method="get" role="search" aria-label="Rechercher dans la base entreprises">
-          <label class="sr-only" for="workspace-search">Rechercher une entreprise</label>
-          <input type="search" id="workspace-search" name="q" placeholder="Rechercher une entreprise…" maxlength="150" required>
-          <button aria-label="Rechercher"><span class="ui-icon icon-search" aria-hidden="true"></span></button>
+        {% if area == '/recherche' %}<strong class="search-toolbar-label">Recherche générale</strong>{% else %}
+        <form class="global-search" action="/recherche" method="get" role="search" aria-label="Recherche générale">
+          {% set product_scope = request.query_params.get('product', '') %}
+          {% if product_scope.isascii() and product_scope.isdecimal() and product_scope|length <= 12 %}
+          <input type="hidden" name="product" value="{{ product_scope }}">
+          {% endif %}
+          <label class="sr-only" for="workspace-search">Rechercher dans Torodo</label>
+          <input type="search" id="workspace-search" name="q" placeholder="Fonction, entreprise, dossier…" maxlength="150">
+          <button aria-label="Rechercher dans Torodo"><span class="ui-icon icon-search" aria-hidden="true"></span></button>
         </form>
+        {% endif %}
         <span class="workspace-private"><span class="ui-icon icon-lock" aria-hidden="true"></span>Espace privé</span>
       </div>
     </header>

@@ -4,7 +4,7 @@ import re
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .analytics import DIMENSIONS, daily_work, results
+from .analytics import DIMENSIONS, daily_work, results, subscription_alerts
 from .crm_storage import CLOSED, PIPELINE, TASK_TYPES, CRMProblem, CRMStorage
 from .qualification import FIT, score_factors
 from .source_catalogue import COUNTRIES, SIGNALS
@@ -64,6 +64,7 @@ def routes(store, render, require_csrf):
             **daily_work(store, crm, product), **results(store, product, group),
             "products": store.catalogue(), "selected_product": product, "selected_group": group,
             "dimensions": DIMENSIONS, "stages": PIPELINE, "task_types": TASK_TYPES,
+            "subscription_alerts": subscription_alerts(store, product),
         })
 
     @router.get("/crm")

@@ -35,6 +35,10 @@ Le mode temporaire utilise le binaire Cloudflare officiel dans data/bin/cloudfla
 
 Les agents locaux recensent les actions dues et les démos proches de l’expiration. Ils préparent les brouillons de relance liés aux tâches dues et aux premiers contacts autorisés. Les brouillons restent dans la file de validation. La page Connexions affiche l’heure du dernier passage.
 
+## Retrouver une fonction ou un dossier
+
+La recherche générale ouvre les fonctions, produits, entreprises, opportunités, actions et dossiers du cycle client. Filtrez les résultats par catégorie et produit. La recherche accepte les mots-clés avec ou sans accents. Les simulations financières restent accessibles depuis leur espace. Le tableau de bord présente les mises en service et échéances d’abonnement à suivre.
+
 ## Agents commerciaux
 
 Ouvrez **Agents** dans Torodo et choisissez un produit et un marché. Les profils clients, les sources recommandées, les capacités approuvées et les priorités du CRM suivent cette sélection. Un nouveau produit du portefeuille apparaît automatiquement dans les deux agents. Une mission peut utiliser un profil enregistré ou une cible propre à la recherche.

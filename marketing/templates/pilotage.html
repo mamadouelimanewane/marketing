@@ -80,6 +80,34 @@
   </section>
 </div>
 
+<section class="panel results">
+  <div class="card-heading"><h2>Abonnements à suivre</h2><a href="/abonnements?product={{ selected_product }}">Tous les abonnements</a></div>
+  {% if subscription_alerts %}
+  <ul class="items">
+    {% for row in subscription_alerts %}
+    <li class="product-row">
+      <div><a class="item-title" href="/abonnements/{{ row.id }}">{{ row.organization }}</a>
+        <div class="muted">{{ row.product_name }} · <time datetime="{{ row.attention_on }}">{{ row.attention_on }}</time></div>
+      </div>
+      <span class="tag pending">{{ row.alert }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Aucune mise en service à traiter ni échéance dans les 30 jours pour cette sélection.</p>{% endif %}
+</section>
+
+<section class="panel results">
+  <div class="card-heading"><h2>Accès directs</h2><a href="/recherche?product={{ selected_product }}">Toutes les fonctions</a></div>
+  <nav class="workspace-shortcuts" aria-label="Accès directs au cycle client">
+    {% for label, path, icon in [
+      ('Préparer un devis', '/offres', 'book'), ('Suivre les contrats', '/contrats', 'profile'),
+      ('Suivre les abonnements', '/abonnements', 'columns'), ('Préparer la facturation', '/facturation', 'book')
+    ] %}
+      <a href="{{ path }}?product={{ selected_product }}"><span class="ui-icon icon-{{ icon }}" aria-hidden="true"></span>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</section>
+
 <section class="panel results" id="resultats">
   <h2>Résultats cumulés</h2>
   {% if report %}

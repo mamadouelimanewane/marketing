@@ -119,6 +119,8 @@ class SalesCycleTests(TestCase):
             self.assertEqual(items[0]["status"], "planned")
             sub_id = items[0]["id"]
         self.assertIn("Mise en service à suivre", self.client.get(f"/abonnements?product={self.product_id}").text)
+        self.assertIn("Mise en service à suivre", self.client.get(f"/pilotage?product={self.product_id}").text)
+        self.assertNotIn("Mise en service à suivre", self.client.get("/pilotage?product=1").text)
         sub = f"/abonnements/{sub_id}"
         self.assertEqual(self.post(sub, revision=1, action="renew", note="Fictif").status_code, 409)
         self.assertEqual(self.post(sub, revision=1, action="activate").status_code, 200)

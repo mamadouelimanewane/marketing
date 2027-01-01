@@ -30,6 +30,7 @@ from .source_files import routes as source_file_routes
 from .storage import Storage
 from .strategy import routes as strategy_routes
 from .whatsapp_routes import routes as whatsapp_routes
+from .workspace_search import routes as workspace_search_routes
 
 
 HERE = Path(__file__).resolve().parent
@@ -86,6 +87,7 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(campaign_model_routes(store, render, require_csrf))
     app.include_router(owner_visa_routes(store, render, require_csrf))
     app.include_router(whatsapp_routes(store, render, require_csrf))
+    app.include_router(workspace_search_routes(store, render, require_csrf))
 
     def product_page(request, product_id, selected_scan=None, error=None, status=200,
                      entered_profile=None, entered_selection=None):
