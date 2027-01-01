@@ -12,7 +12,10 @@
 <a class="back" href="/facturation/livres?vue=balance&amp;mode={{ mode }}&amp;start={{ start }}&amp;end={{ [end, today]|min }}">← Balance comptable</a>
 <div class="page-heading record-heading">
   <div><h1>Clôture mensuelle</h1><p class="page-intro">Contrôlez la balance et les relevés bancaires avant de viser la période.</p></div>
-  <a class="button-link secondary" href="/facturation/rapprochement?mode={{ mode }}">Rapprochement bancaire</a>
+  <div class="inline-links">
+    <a class="button-link secondary" href="/facturation/etats?mode={{ mode }}&amp;month={{ month }}">États financiers</a>
+    <a class="button-link secondary" href="/facturation/rapprochement?mode={{ mode }}">Rapprochement bancaire</a>
+  </div>
 </div>
 <nav class="filter-tabs" aria-label="Espaces de clôture">
   <a href="{{ base }}?mode=real&amp;month={{ month }}"{% if mode == 'real' %} aria-current="page"{% endif %}>Clôture réelle</a>

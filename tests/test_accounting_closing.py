@@ -14,6 +14,7 @@ from webauthn.helpers import bytes_to_base64url
 
 from marketing import accounting_closing, accounting_periods, bank_statements, owner_visa
 from marketing.accounting_books import BASE as BOOKS
+from marketing.accounting_statements import BASE as STATEMENTS, Balance, financial_statements
 from marketing.app import create_app
 from marketing.bank_reconciliation import BASE as BANK
 from marketing.storage import Storage
@@ -159,3 +160,77 @@ class AccountingClosingTests(TestCase):
             self.assertNotEqual(self.snapshot(), current)
         self.assertEqual(self.upload("FICTIF-APRES-CLOTURE", self.end, 500).status_code, 200)
         self.assertNotIn("Période clôturée", self.client.get(CLOSE).text)
+
+    def test_statements_from_signed_archive_with_tax_and_partial_payment(self):
+        pending = self.client.get(STATEMENTS, params=self.selection)
+        self.assertEqual(pending.status_code, 200)
+        self.assertIn("Aucune clôture visée", pending.text)
+        self.assertNotIn("Viser et télécharger les états", pending.text)
+        with self.store.connect() as db:
+            db.execute("UPDATE billing_drafts SET tax_amount = 10800 WHERE mode = 'simulation'")
+            db.execute("UPDATE billing_simulated_receipts SET amount = 15000 WHERE reference = 'VIR-FICTIF-02'")
+        self.assertEqual(self.statement(167000).status_code, 200)
+        self.assertEqual(self.post(CLOSE + "/note", **self.selection, note="Écart simulé et documenté pour le test.").status_code, 200)
+        digest = self.snapshot()
+        with self.verify_owner():
+            signed = self.visa(owner_visa.CLOSE_MONTH, snapshot=digest)
+            self.assertIn("Période clôturée", self.post(CLOSE + "/valider", **self.selection, snapshot=digest, **signed).text)
+        page = self.client.get(STATEMENTS, params=self.selection)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("70 800 F CFA", page.text)
+        self.assertIn("30 800 F CFA", page.text)
+        self.assertIn("10 800 F CFA", page.text)
+        result = self.client.get(STATEMENTS, params={**self.selection, "vue": "resultat"})
+        self.assertIn("Abonnements comptabilisés hors taxes", result.text)
+        self.assertIn("60 000 F CFA", result.text)
+        cash = self.client.get(STATEMENTS, params={**self.selection, "vue": "tresorerie"})
+        self.assertIn("40 000 F CFA", cash.text)
+        self.assertIn("27 000 F CFA", cash.text)
+        self.assertIn("Aucune clôture visée", self.client.get(STATEMENTS, params={"mode": "real", "month": self.month}).text)
+        snapshot = re.search(r'name="snapshot" value="([0-9a-f]{64})"', page.text)[1]
+        self.assertNotEqual(snapshot, digest)
+
+        # Test data is intentionally changed outside the app to check that reports read the frozen archive.
+        with self.store.connect() as db:
+            db.execute("UPDATE billing_drafts SET tax_amount = 0 WHERE mode = 'simulation'")
+            record = db.execute("SELECT id FROM accounting_closures WHERE mode = 'bank'").fetchone()["id"]
+        self.assertIn("70 800 F CFA", self.client.get(STATEMENTS, params=self.selection).text)
+        export = STATEMENTS + "/export"
+        self.assertEqual(self.client.get(export).status_code, 405)
+        self.assertEqual(self.post(export, **self.selection, snapshot=snapshot).status_code, 403)
+        wrong = self.visa(owner_visa.CLOSURE_EXPORT, snapshot=snapshot)
+        with self.verify_owner():
+            self.assertEqual(self.post(export, **self.selection, snapshot=snapshot, **wrong).status_code, 403)
+            permit = self.visa(owner_visa.STATEMENTS_EXPORT, snapshot=snapshot)
+            downloaded = self.post(export, **self.selection, snapshot=snapshot, **permit)
+            self.assertEqual(downloaded.status_code, 200)
+            self.assertIn("simulation", downloaded.headers["Content-Disposition"])
+            self.assertEqual(self.post(export, **self.selection, snapshot=snapshot, **permit).status_code, 403)
+            with ZipFile(BytesIO(downloaded.content)) as archive:
+                self.assertEqual(set(archive.namelist()), {
+                    "bilan.csv", "compte-de-resultat.csv", "tableau-de-tresorerie.csv", "source.csv",
+                })
+                self.assertIn("Total actif;70800", archive.read("bilan.csv").decode("utf-8-sig"))
+                self.assertIn("hors taxes;60000", archive.read("compte-de-resultat.csv").decode("utf-8-sig"))
+                self.assertIn("à la clôture;40000", archive.read("tableau-de-tresorerie.csv").decode("utf-8-sig"))
+            reopen = self.visa(owner_visa.REOPEN_MONTH, opportunity=record, draft=record, version=1)
+            self.assertEqual(self.post(CLOSE + "/reouvrir", **self.selection, record=record,
+                                       reason="Relecture fictive", **reopen).status_code, 200)
+        self.assertIn("Aucune clôture visée", self.client.get(STATEMENTS, params=self.selection).text)
+        self.assertEqual(self.post(export, **self.selection, snapshot=snapshot).status_code, 409)
+
+    def test_statement_calculations_carry_retained_results_and_exclude_unclassified_receipts_from_cash(self):
+        states = financial_statements({
+            "clients": Balance(8000, 77000, 57000, 28000),
+            "services": Balance(-30000, 0, 60000, -90000),
+            "taxes": Balance(-10000, 0, 10000, -20000),
+            "bank": Balance(20000, 40000, 7000, 53000),
+            "mobile": Balance(5000, 12000, 0, 17000),
+            "other": Balance(7000, 5000, 0, 12000),
+        })
+        self.assertIn(("Résultats cumulés", "Résultat cumulé avant la période", 30000), states["bilan"])
+        self.assertIn(("Totaux", "Total actif", 110000), states["bilan"])
+        self.assertIn(("Totaux", "Total passif et résultat", 110000), states["bilan"])
+        self.assertIn(("Soldes", "Trésorerie comptabilisée à l’ouverture", 25000), states["tresorerie"])
+        self.assertIn(("Totaux", "Variation nette de trésorerie", 45000), states["tresorerie"])
+        self.assertEqual(states["cash"], 70000)

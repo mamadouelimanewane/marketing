@@ -37,7 +37,8 @@ BOOKS_EXPORT = "billing:books-export"
 CLOSE_MONTH = "billing:close-month"
 REOPEN_MONTH = "billing:reopen-month"
 CLOSURE_EXPORT = "billing:closure-export"
-SNAPSHOT_PURPOSES = {BILLING_EXPORT, JOURNAL_EXPORT, BOOKS_EXPORT, CLOSE_MONTH, CLOSURE_EXPORT}
+STATEMENTS_EXPORT = "billing:statements-export"
+SNAPSHOT_PURPOSES = {BILLING_EXPORT, JOURNAL_EXPORT, BOOKS_EXPORT, CLOSE_MONTH, CLOSURE_EXPORT, STATEMENTS_EXPORT}
 PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open",
             CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BANK_MATCH, BANK_UNMATCH, REOPEN_MONTH}
 SETUP = "register"

@@ -15,6 +15,7 @@ from .agenda import routes as agenda_routes
 from .accounting_books import routes as accounting_books_routes
 from .accounting_closing import routes as accounting_closing_routes
 from .accounting_journal import routes as accounting_journal_routes
+from .accounting_statements import routes as accounting_statements_routes
 from .agents import routes as agent_routes
 from .bank_reconciliation import routes as bank_reconciliation_routes
 from .billing import routes as billing_routes
@@ -91,6 +92,7 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(accounting_books_routes(store, render, require_csrf))
     app.include_router(accounting_closing_routes(store, render, require_csrf))
     app.include_router(accounting_journal_routes(store, render, require_csrf))
+    app.include_router(accounting_statements_routes(store, render, require_csrf))
     app.include_router(bank_reconciliation_routes(store, render, require_csrf))
     app.include_router(billing_report_routes(store, render, require_csrf))
     app.include_router(billing_routes(store, render, require_csrf))

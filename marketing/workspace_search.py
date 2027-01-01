@@ -32,6 +32,7 @@ FEATURES = (
     ("Consulter le grand livre", "/facturation/livres", "Détail et soldes des écritures par compte.", "grand livre solde comptabilite"),
     ("Consulter la balance", "/facturation/livres?vue=balance", "Soldes et mouvements au débit et au crédit.", "balance comptable ouverture cloture"),
     ("Préparer la clôture mensuelle", "/facturation/cloture", "Contrôles de la balance, écarts bancaires et visa.", "cloture mensuelle periode controle ecart banque"),
+    ("Consulter les états financiers", "/facturation/etats", "Bilan, résultat et trésorerie des mois clôturés.", "bilan compte resultat tableau flux tresorerie etats financiers"),
     ("Rapprocher un relevé bancaire", "/facturation/rapprochement", "Import CSV, contrôle des virements et écarts.", "banque rapprochement bancaire releve import csv"),
     ("Tester Wave Checkout", "/paiements/wave-test", "Notifications fictives et rapprochement des règlements.", "wave mobile money paiement partiel simulation"),
     ("Planifier la facturation récurrente", "/abonnements", "Brouillons des abonnements actifs.", "facturation recurrente prelevement echeance mensuel annuel"),

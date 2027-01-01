@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}États financiers · Torodo{% endblock %}
+{% block head %}{% if closure %}<script src="/static/owner-visa.js?v=2" defer></script>{% endif %}{% endblock %}
+{% block content %}
+{% set closing_url = '/facturation/cloture?mode=' ~ mode ~ '&month=' ~ month %}
+<a class="back" href="{{ closing_url }}">← Clôture mensuelle</a>
+<div class="page-heading record-heading">
+  <div><h1>États financiers</h1><p class="page-intro">États de gestion issus des clôtures mensuelles visées dans Torodo.</p></div>
+  {% if closure %}<a class="button-link secondary" href="{{ closing_url }}">Voir la clôture source</a>{% endif %}
+</div>
+<nav class="filter-tabs" aria-label="Espaces des états financiers">
+  <a href="{{ base }}?mode=real&amp;vue={{ vue }}"{% if mode == 'real' %} aria-current="page"{% endif %}>États réels</a>
+  <a href="{{ base }}?mode=bank&amp;vue={{ vue }}"{% if mode == 'bank' %} aria-current="page"{% endif %}>Simulation bancaire</a>
+</nav>
+{% if mode == 'bank' %}<p class="status-banner">Simulation bancaire · États fictifs.</p>{% endif %}
+<div class="stack">
+  {% if months %}
+  <form method="get" action="{{ base }}" class="panel filters">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <input type="hidden" name="vue" value="{{ vue }}">
+    <div><label for="statement-month">Mois clôturé</label>
+      <select name="month" id="statement-month">
+        {% if month not in months %}<option value="{{ month }}" selected>{{ start.strftime('%m/%Y') }} · Sans clôture active</option>{% endif %}
+        {% for key in months %}<option value="{{ key }}"{% if month == key %} selected{% endif %}>{{ key[5:] }}/{{ key[:4] }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="secondary">Afficher les états</button>
+  </form>
+  {% endif %}
+  {% if closure %}
+  <section aria-label="Synthèse des états">
+    <p class="muted">Du {{ start.strftime('%d/%m/%Y') }} au {{ end.strftime('%d/%m/%Y') }} · Clôture visée le {{ closure.closed_at[:10] }} · {{ 'Cabinet 360 fictif' if mode == 'bank' else 'Périmètre de la clôture, tous produits' }}</p>
+    <div class="stats">
+      <div class="stat"><strong>{{ xof(statements.assets) }}</strong><span>Total actif</span></div>
+      <div class="stat"><strong>{{ xof(statements.revenue) }}</strong><span>Résultat de la période dans Torodo</span></div>
+      <div class="stat"><strong>{{ xof(statements.cash) }}</strong><span>Trésorerie comptabilisée à la clôture</span></div>
+    </div>
+  </section>
+  <nav class="filter-tabs" aria-label="États du mois">
+    {% for key, name in views.items() %}
+    <a href="{{ base }}?mode={{ mode }}&amp;month={{ month }}&amp;vue={{ key }}"{% if vue == key %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+  <section class="panel">
+    <h2>{{ views[vue] }}</h2>
+    <div class="table-wrap record-table" role="region" aria-label="{{ views[vue] }}" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Rubrique</th><th scope="col">Poste</th><th scope="col">Montant</th></tr></thead>
+        <tbody>
+          {% for group, label, amount in statements[vue] %}
+          <tr><td data-label="Rubrique">{{ group }}</td><th scope="row" data-label="Poste">{{ label }}</th><td data-label="Montant">{{ xof(amount) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if vue == 'tresorerie' %}<p class="muted">Écart relevés–journal conservé à la clôture {{ xof(bank_gap) }}. Les règlements à classer restent dans une rubrique du bilan.</p>{% endif %}
+    <p class="muted">Ces états couvrent les écritures de facturation et de règlement des abonnements consignées dans Torodo.</p>
+  </section>
+  <section class="panel">
+    <h2>Exporter les trois états</h2>
+    <p>Le ZIP contient le bilan, le compte de résultat, le tableau de trésorerie et la référence de la clôture. Confirmez le téléchargement avec votre <a href="/visa">visa personnel</a>.</p>
+    <form method="post" action="{{ base }}/export" data-visa="{{ visa_action }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="snapshot" value="{{ snapshot }}">
+      <button>Viser et télécharger les états ZIP</button>
+    </form>
+    <p data-visa-status class="muted" role="status"></p>
+  </section>
+  {% else %}
+  <section class="panel">
+    <h2>Aucune clôture visée pour {{ start.strftime('%m/%Y') }}</h2>
+    <p>Les trois états seront disponibles après le visa de clôture de ce mois.</p>
+    <a class="button-link secondary" href="{{ closing_url }}">Ouvrir la clôture mensuelle</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

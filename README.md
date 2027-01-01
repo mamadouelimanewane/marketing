@@ -154,6 +154,12 @@ La **Clôture mensuelle** couvre tous les produits de l’espace, car les relev�
 
 Le visa fige un dossier ZIP avec le journal, le grand livre, la balance et les contrôles bancaires. Tant qu’une clôture est active, les écritures et rapprochements datés jusqu’à la fin du mois sont protégés. La réouverture, dans l’ordre du mois le plus récent, est motivée et visée. Le téléchargement du dossier clôturé demande son propre visa.
 
+## Bilan, compte de résultat et tableau de trésorerie
+
+Dans **Facturation → États financiers**, choisissez un mois visé dans l’espace réel ou fictif. Les trois états de gestion reprennent la balance archivée du mois et couvrent les écritures de facturation et de règlement de Torodo. Le bilan reprend les soldes de fin et distingue le résultat antérieur du résultat du mois. Le compte de résultat reprend les produits d’abonnement HT. Le tableau de trésorerie reprend les soldes d’ouverture et de clôture de la banque et des comptes mobiles, ainsi que les mouvements de la période. L’écart avec les relevés apparaît séparément.
+
+Le ZIP regroupe les trois CSV et la référence de leur clôture. Chaque téléchargement demande le visa lié à la version active. La réouverture du mois retire cette version de la consultation et de l’export. Le référentiel des états statutaires dans l’espace OHADA est documenté dans l’AUDCIF et le SYSCOHADA révisé. [Documentation officielle de l’OHADA](https://www.ohada.org/acte-uniforme-relatif-au-droit-comptable-et-a-linformation-financiere-audcif/)
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.
