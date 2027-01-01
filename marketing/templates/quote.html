@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Offre · {{ record.organization }} · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ record.id }}">← {{ record.organization }}</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>Offre · {{ record.organization }}</h1>
+    <p class="page-intro">{{ record.product_name }} · Brouillon interne en F CFA (XOF)</p>
+  </div>
+  <a class="button-link secondary" href="/offres?product={{ record.product_id }}">Offres du produit</a>
+</div>
+{% if saved %}<p class="approved" role="status">Brouillon enregistré.</p>{% endif %}
+{% if record.stage == 'lost' %}<p>Rouvrez l’opportunité pour modifier son offre.</p>{% endif %}
+<div class="stack">
+  {% if totals %}
+  <section class="panel">
+    <h2>Montants enregistrés HT</h2>
+    <dl>
+      {% for key, name in cadences.items() if key in totals %}
+      <dt>{{ name }}</dt><dd>{{ '{:,}'.format(totals[key]).replace(',', ' ') }} F CFA</dd>
+      {% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+  <form method="post" action="/crm/{{ record.id }}/offre" class="panel stack">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ draft.revision }}">
+    <fieldset{% if record.stage == 'lost' %} disabled{% endif %}>
+      <legend>Lignes de l’offre</legend>
+      <p class="help" id="quote-lines-help">Renseignez les lignes utiles. Le total de chaque périodicité est calculé à l’enregistrement.</p>
+      <div class="table-wrap" role="region" aria-label="Lignes de l’offre" tabindex="0">
+        <table aria-describedby="quote-lines-help">
+          <thead><tr><th scope="col">Libellé</th><th scope="col">Périodicité</th><th scope="col">Quantité</th><th scope="col">Prix unitaire HT (F CFA)</th></tr></thead>
+          <tbody>
+            {% for line in slots %}
+            <tr>
+              <td><input name="label" maxlength="150" aria-label="Libellé, ligne {{ loop.index }}" value="{{ line.label | default('') }}"></td>
+              <td><select name="cadence" aria-label="Périodicité, ligne {{ loop.index }}">
+                {% for key, name in cadences.items() %}
+                <option value="{{ key }}"{% if key == line.cadence %} selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+              </select></td>
+              <td><input name="quantity" type="number" min="1" max="10000" step="1" inputmode="numeric"
+                         aria-label="Quantité, ligne {{ loop.index }}" value="{{ line.quantity | default('') }}"></td>
+              <td><input name="unit_price" type="number" min="0" max="1000000000" step="1" inputmode="numeric"
+                         aria-label="Prix unitaire HT, ligne {{ loop.index }}" value="{{ line.unit_price | default('') }}"></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <label for="offer-validity">Valable jusqu’au (facultatif)</label>
+      <input id="offer-validity" type="date" name="valid_until" min="2000-01-01" max="2099-12-31" value="{{ draft.valid_until }}">
+      <label for="offer-terms">Conditions et périmètre (facultatif)</label>
+      <textarea id="offer-terms" name="terms" maxlength="2000" rows="4">{{ draft.terms }}</textarea>
+      <button>Enregistrer le brouillon d’offre</button>
+    </fieldset>
+  </form>
+</div>
+{% endblock %}

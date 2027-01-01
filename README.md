@@ -92,6 +92,10 @@ Le rapprochement s’effectue dans le même pays, par identifiant légal ou par 
 
 Les hypothèses d’entretien sont conservées hors du score. Les relances sont des tâches locales que Mamadou peut traiter et consigner. Les envois et notifications externes ne sont pas automatisés dans ce lot.
 
+## Préparer une offre chiffrée
+
+Depuis une opportunité, ouvrez **Préparer l’offre**. Saisissez les lignes de service ou d’abonnement, la validité et les conditions. Torodo calcule les montants HT en F CFA par périodicité et consigne l’enregistrement dans l’historique de l’opportunité. **Offres** liste les brouillons et les filtre par produit. Le formulaire prépare un document interne.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.

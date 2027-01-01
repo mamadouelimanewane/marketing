@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Offres · Torodo{% endblock %}
+{% block content %}
+<div class="page-heading record-heading">
+  <div><h1>Offres</h1><p class="page-intro">Brouillons chiffrés préparés dans les opportunités du pipeline.</p></div>
+  <a class="button-link secondary" href="/crm{% if product %}?product={{ product }}{% endif %}">Ouvrir le pipeline</a>
+</div>
+<form method="get" class="filters panel">
+  <div>
+    <label for="quotes-product">Produit</label>
+    <select name="product" id="quotes-product">
+      <option value="0">Tous les produits</option>
+      {% for entry in products %}<option value="{{ entry.id }}"{% if product == entry.id %} selected{% endif %}>{{ entry.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="secondary">Filtrer</button>
+</form>
+{% if quotes %}
+<div class="panel">
+  <div class="table-wrap record-table" role="region" aria-label="Tableau des offres" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Organisation</th><th scope="col">Produit</th><th scope="col">Montants HT (F CFA)</th><th scope="col">Validité</th></tr></thead>
+      <tbody>
+      {% for quote in quotes %}
+        <tr>
+          <td data-label="Organisation"><a href="/crm/{{ quote.opportunity_id }}/offre">{{ quote.organization }}</a></td>
+          <td data-label="Produit">{{ quote.product_name }}</td>
+          <td data-label="Montants HT">
+            {% for key, name in cadences.items() if quote[key] is not none %}
+              <div>{{ name }} · {{ '{:,}'.format(quote[key]).replace(',', ' ') }}</div>
+            {% endfor %}
+          </td>
+          <td data-label="Validité">{{ quote.valid_until or 'À définir' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page > 1 or more %}
+  <nav class="pagination inline-links" aria-label="Pages des offres">
+    {% if page > 1 %}<a href="?product={{ product }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?product={{ product }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% else %}
+<p class="empty-state">Aucun brouillon pour ce filtre. Ouvrez une opportunité et choisissez <strong>Préparer l’offre</strong>.</p>
+{% endif %}
+{% endblock %}
