@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .agenda import routes as agenda_routes
 from .agents import routes as agent_routes
+from .billing import routes as billing_routes
 from .campaign_models import routes as campaign_model_routes
 from .crm_routes import routes as crm_routes
 from .companies import routes as company_routes
@@ -74,6 +75,7 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(crm_routes(store, render, require_csrf))
     app.include_router(quote_routes(store, render, require_csrf))
     app.include_router(sales_cycle_routes(store, render, require_csrf))
+    app.include_router(billing_routes(store, render, require_csrf))
     app.include_router(agenda_routes(store, render, require_csrf))
     app.include_router(agent_routes(store, render, require_csrf))
     app.include_router(demo_routes(store, render, require_csrf))

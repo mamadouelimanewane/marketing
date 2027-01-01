@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Facturation · Torodo{% endblock %}
+{% block content %}
+<div class="page-heading record-heading">
+  <div><h1>Facturation</h1>
+    <p class="page-intro">{{ 'Échéances et justificatifs fictifs pour tester le suivi des règlements.' if mode == 'simulation' else 'Préparation des montants et des échéances à partir des contrats et abonnements.' }}</p>
+  </div>
+  {% if mode == 'simulation' and scenario_available %}
+    <form method="post" action="/facturation/simulation">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button>Ouvrir le scénario fictif Cabinet 360</button>
+    </form>
+  {% elif mode == 'draft' %}
+    <a class="button-link secondary" href="/contrats?product={{ product }}">Ouvrir les contrats</a>
+  {% endif %}
+</div>
+<nav class="filter-tabs" aria-label="Espaces de facturation">
+  {% for key, name in modes.items() %}
+  <a href="/facturation?mode={{ key }}{% if product %}&amp;product={{ product }}{% endif %}"{% if mode == key %} aria-current="page"{% endif %}>{{ name }}</a>
+  {% endfor %}
+</nav>
+<form method="get" class="panel filters">
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <div>
+    <label for="billing-product">Produit</label>
+    <select name="product" id="billing-product">
+      <option value="0">Tous les produits</option>
+      {% for item in products %}
+      <option value="{{ item.id }}"{% if item.id == product %} selected{% endif %}>{{ item.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="secondary">Filtrer</button>
+</form>
+{% if bills %}
+<section class="panel">
+  <div class="table-wrap record-table" role="region" aria-label="{{ modes[mode] }}" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Dossier</th><th scope="col">Montant HT</th><th scope="col">Échéance</th><th scope="col">État</th></tr></thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td data-label="Dossier"><a href="/facturation/{{ bill.id }}">{{ bill.organization }}</a>
+            <br><span class="muted">{{ bill.product_name }}</span></td>
+          <td data-label="Montant HT">{{ '{:,}'.format(bill.subtotal).replace(',', ' ') }} F CFA</td>
+          <td data-label="Échéance">{{ bill.due_on }}</td>
+          <td data-label="État">{{ states[bill.state] }}{% if bill.late %}<br><span class="tag pending">En retard</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page > 1 or more %}
+  <nav class="pagination inline-links" aria-label="Pages de facturation">
+    {% if page > 1 %}<a href="?mode={{ mode }}&amp;product={{ product }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?mode={{ mode }}&amp;product={{ product }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty-state">{{ 'Ouvrez le scénario Cabinet 360 pour simuler une échéance et son règlement.' if mode == 'simulation' else 'Préparez un brouillon depuis un contrat signé ou une période d’abonnement.' }}</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Facturation · {{ bill.organization }} · Torodo{% endblock %}
+{% macro xof(amount) %}{{ '{:,}'.format(amount).replace(',', ' ') }} F CFA{% endmacro %}
+{% block content %}
+<a class="back" href="/facturation?mode={{ bill.mode }}&amp;product={{ bill.product_id }}">← Facturation du produit</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>{{ 'Simulation' if bill.mode == 'simulation' else 'Brouillon de facture' }} · {{ bill.organization }}</h1>
+    <p class="page-intro">{{ bill.product_name }} · {{ cadences[bill.cadence] }} · {{ states[bill.state] }}{% if bill.late %} · En retard{% endif %}</p>
+  </div>
+  {% if bill.subscription_id %}
+    <a class="button-link secondary" href="/abonnements/{{ bill.subscription_id }}">Abonnement</a>
+  {% elif bill.contract_id %}
+    <a class="button-link secondary" href="/contrats/{{ bill.contract_id }}">Contrat</a>
+  {% endif %}
+</div>
+<div class="stack">
+  <section class="panel">
+    <h2>{{ 'Montants fictifs' if bill.mode == 'simulation' else 'Montants à vérifier' }}</h2>
+    <div class="table-wrap record-table" role="region" aria-label="Lignes de facturation" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Libellé</th><th scope="col">Quantité</th><th scope="col">Prix unitaire HT</th></tr></thead>
+        <tbody>
+          {% for line in lines %}
+          <tr><td data-label="Libellé">{{ line.label }}</td><td data-label="Quantité">{{ line.quantity }}</td>
+            <td data-label="Prix unitaire HT">{{ xof(line.unit_price) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <dl>
+      <dt>Période de référence</dt><dd>{{ bill.period_on }}</dd>
+      <dt>Total HT</dt><dd>{{ xof(bill.subtotal) }}</dd>
+      <dt>Taxe</dt><dd>{{ xof(bill.tax_amount) if bill.tax_amount is not none else 'À confirmer' }}</dd>
+      {% if bill.tax_basis %}<dt>Justification</dt><dd class="draft-body">{{ bill.tax_basis }}</dd>{% endif %}
+      {% if bill.total is not none %}<dt>{{ 'Total simulé' if bill.mode == 'simulation' else 'Total estimé' }}</dt><dd>{{ xof(bill.total) }}</dd>{% endif %}
+      {% if bill.simulated_on %}
+      <dt>Règlements fictifs</dt><dd>{{ xof(bill.paid) }}</dd>
+      <dt>Solde fictif</dt><dd><strong>{{ xof(bill.balance) }}</strong></dd>
+      {% endif %}
+      <dt>Date prévue</dt><dd>{{ bill.planned_on }}</dd>
+      <dt>Échéance</dt><dd>{{ bill.due_on }}</dd>
+    </dl>
+  </section>
+  {% if not bill.simulated_on %}
+  <section class="panel">
+    <h2>Échéance et paramètres</h2>
+    <form method="post" action="/facturation/{{ bill.id }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ bill.revision }}">
+      <div class="form-grid">
+        <div><label for="billing-planned">Date prévue</label><input id="billing-planned" type="date" name="planned_on" value="{{ bill.planned_on }}" required></div>
+        <div><label for="billing-due">Échéance</label><input id="billing-due" type="date" name="due_on" value="{{ bill.due_on }}" required></div>
+      </div>
+      <label for="billing-tax">Montant de taxe en F CFA</label>
+      <input id="billing-tax" type="number" min="0" step="1" name="tax_amount" value="{{ bill.tax_amount if bill.tax_amount is not none else '' }}">
+      <label for="billing-tax-basis">Justification de la taxe</label>
+      <textarea id="billing-tax-basis" name="tax_basis" maxlength="800" rows="2">{{ bill.tax_basis }}</textarea>
+      <label for="billing-note">Note interne</label>
+      <textarea id="billing-note" name="note" maxlength="2000" rows="3">{{ bill.note }}</textarea>
+      <button>Enregistrer le brouillon</button>
+    </form>
+  </section>
+  {% endif %}
+  {% if bill.mode == 'simulation' %}
+  <section class="panel">
+    {% if bill.simulated_on %}
+    <h2>Historique des règlements fictifs</h2>
+    {% if receipts %}
+    <ul class="items">
+      {% for receipt in receipts %}
+      <li>
+        <strong>{{ xof(receipt.amount) }} · {{ channels[receipt.channel] }}</strong>
+        <p>{{ receipt.received_on }} · Réf. {{ receipt.reference }} · {{ receipt.evidence }}</p>
+        {% if receipt.reversed_at %}
+        <p class="muted">Corrigé le {{ receipt.reversed_at[:10] }} · {{ receipt.reversal_reason }}</p>
+        {% else %}
+        <details class="choice-disclosure">
+          <summary>Corriger cette saisie fictive</summary>
+          <form method="post" action="/facturation/{{ bill.id }}/reglements-simules/{{ receipt.id }}/annuler">
+            <input type="hidden" name="token" value="{{ csrf }}">
+            <label for="correction-{{ receipt.id }}">Motif</label>
+            <input id="correction-{{ receipt.id }}" name="reason" maxlength="600" required>
+            <button class="secondary">Consigner la correction</button>
+          </form>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Aucun règlement fictif consigné.</p>{% endif %}
+    {% if bill.balance > 0 %}
+    <h3>Ajouter un règlement fictif</h3>
+    <form method="post" action="/facturation/{{ bill.id }}/reglements-simules">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <div class="form-grid">
+        <div><label for="receipt-amount">Montant reçu en F CFA</label><input id="receipt-amount" name="amount" type="number" min="1" step="1" max="{{ bill.balance }}" required></div>
+        <div><label for="receipt-date">Date du règlement</label><input id="receipt-date" type="date" name="received_on" min="{{ bill.planned_on }}" max="{{ today }}" value="{{ today }}" required></div>
+      </div>
+      <label for="receipt-channel">Canal</label><select id="receipt-channel" name="channel">{% for key,label in channels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <label for="receipt-ref">Référence fictive</label><input id="receipt-ref" name="reference" maxlength="150" required>
+      <label for="receipt-proof">Justificatif fictif</label><input id="receipt-proof" name="evidence" maxlength="800" required>
+      <button>Consigner le règlement fictif</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <h2>Tester un règlement</h2>
+    <p>Figez les montants et l’échéance du scénario avant de consigner un règlement fictif.</p>
+    <form method="post" action="/facturation/{{ bill.id }}/ouvrir-simulation">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ bill.revision }}">
+      <button>Ouvrir la simulation de règlement</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

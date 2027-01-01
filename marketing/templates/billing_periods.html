@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Périodes de facturation · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/abonnements/{{ current.id }}">← Abonnement</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>Périodes de facturation</h1>
+    <p class="page-intro">{{ current.organization }} · {{ current.product_name }} · {{ cadences[current.cadence] }}</p>
+  </div>
+  <a class="button-link secondary" href="/facturation?product={{ current.product_id }}">Voir les brouillons</a>
+</div>
+<section class="panel">
+  <h2>Prise d’effet et renouvellements consignés</h2>
+  <ul class="items">
+    {% for period in periods %}
+    <li class="product-row">
+      <strong>{{ period }}</strong>
+      {% if period in by_period %}
+        <a href="/facturation/{{ by_period[period] }}">Ouvrir le brouillon</a>
+      {% else %}
+        <form method="post" action="/abonnements/{{ current.id }}/facturation">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <input type="hidden" name="period_on" value="{{ period }}">
+          <button class="secondary">Préparer le brouillon du {{ period }}</button>
+        </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

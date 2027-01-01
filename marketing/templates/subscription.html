@@ -7,7 +7,10 @@
     <h1>Abonnement · {{ current.organization }}</h1>
     <p class="page-intro">{{ current.product_name }} · {{ states[current.status] }}{% if due %} · {{ due }}{% endif %}</p>
   </div>
-  <a class="button-link secondary" href="/contrats/{{ current.contract_id }}">Contrat associé</a>
+  <div class="inline-links">
+    <a class="button-link secondary" href="/contrats/{{ current.contract_id }}">Contrat associé</a>
+    <a class="button-link" href="/abonnements/{{ current.id }}/facturation">Périodes de facturation</a>
+  </div>
 </div>
 <div class="stack">
   <section class="panel">

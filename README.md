@@ -102,6 +102,12 @@ Dans **Versions du devis**, figez le brouillon de l’offre à relire. Chaque ve
 
 Le contrat signé ouvre un suivi d’abonnement par périodicité récurrente. Le suivi propose la mise en service, la suspension, la reprise, le renouvellement et la résiliation, avec historique. Les échéances mensuelles et annuelles gardent le jour anniversaire dans la limite des jours du mois. La page **Abonnements** permet de filtrer par produit et état. Les opérations de ce parcours sont internes.
 
+## Préparer une facture et tester les règlements
+
+Un contrat signé permet de préparer les lignes ponctuelles. Une période d’abonnement ouvre son propre brouillon, à partir de la prise d’effet ou d’un renouvellement consigné. Les montants reprennent le devis figé et la taxe reste à documenter dans le brouillon.
+
+Dans **Facturation → Simulations**, le scénario fictif Cabinet 360 permet de figer une échéance, consigner des règlements partiels, tester un solde et corriger une saisie. Les règlements du scénario appartiennent uniquement à l’espace de simulation. Le suivi est interne.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.
