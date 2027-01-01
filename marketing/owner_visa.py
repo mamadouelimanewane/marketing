@@ -33,8 +33,13 @@ BILLING_EXPORT = "billing:accounting-export"
 JOURNAL_EXPORT = "billing:journal-export"
 BANK_MATCH = "billing:bank-match"
 BANK_UNMATCH = "billing:bank-unmatch"
+BOOKS_EXPORT = "billing:books-export"
+CLOSE_MONTH = "billing:close-month"
+REOPEN_MONTH = "billing:reopen-month"
+CLOSURE_EXPORT = "billing:closure-export"
+SNAPSHOT_PURPOSES = {BILLING_EXPORT, JOURNAL_EXPORT, BOOKS_EXPORT, CLOSE_MONTH, CLOSURE_EXPORT}
 PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open",
-            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BILLING_EXPORT, JOURNAL_EXPORT, BANK_MATCH, BANK_UNMATCH}
+            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BANK_MATCH, BANK_UNMATCH, REOPEN_MONTH}
 SETUP = "register"
 TTL = 120
 REQUIRED = UserVerificationRequirement.REQUIRED
@@ -63,9 +68,9 @@ def identity(request, store):
 
 
 def scoped(action, opportunity, draft, version, sender="", *, snapshot=""):
-    if action in {BILLING_EXPORT, JOURNAL_EXPORT}:
+    if action in SNAPSHOT_PURPOSES:
         if not re.fullmatch(r"[0-9a-f]{64}", snapshot):
-            raise HTTPException(400, "Ouvrez le tableau de bord avant de viser cet export.")
+            raise HTTPException(400, "Rouvrez le dossier avant de confirmer cette action.")
         return json.dumps([action, snapshot], separators=(",", ":"))
     if action not in PURPOSES or not all(0 < value < 10**12 for value in (opportunity, draft, version)):
         raise HTTPException(400, "Action de visa inconnue.")

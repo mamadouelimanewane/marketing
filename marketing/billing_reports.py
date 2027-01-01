@@ -173,6 +173,10 @@ def archive(scope, report):
              for row in report["overdue"]),
         ),
     }
+    return zip_files(files)
+
+
+def zip_files(files):
     output = BytesIO()
     with ZipFile(output, mode="w") as bundle:
         for name, content in files.items():

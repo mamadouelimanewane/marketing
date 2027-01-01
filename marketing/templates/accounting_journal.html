@@ -6,7 +6,11 @@
 <a class="back" href="/facturation/encaissements?{{ selection }}">← Encaissements</a>
 <div class="page-heading record-heading">
   <div><h1>Journal comptable</h1><p class="page-intro">Écritures des factures d’abonnement, des règlements et de leurs corrections.</p></div>
-  <a class="button-link secondary" href="/facturation/rapprochement?mode={{ 'bank' if scope.mode == 'bank' else 'real' }}">Rapprochement bancaire</a>
+  <div class="inline-links">
+    <a class="button-link" href="/facturation/livres?{{ selection }}">Grand livre et balance</a>
+    <a class="button-link secondary" href="/facturation/cloture?mode={{ 'bank' if scope.mode == 'bank' else 'real' }}">Clôture mensuelle</a>
+    <a class="button-link secondary" href="/facturation/rapprochement?mode={{ 'bank' if scope.mode == 'bank' else 'real' }}">Rapprochement bancaire</a>
+  </div>
 </div>
 <nav class="filter-tabs" aria-label="Données du journal">
   {% for mode, label in [('real', 'Journal réel'), ('wave', 'Simulation Wave'), ('bank', 'Simulation bancaire')] %}

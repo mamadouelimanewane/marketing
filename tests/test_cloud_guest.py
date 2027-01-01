@@ -31,12 +31,15 @@ class CloudGuestTests(unittest.TestCase):
                          "/contrats/1/justificatifs/1", "/abonnements/1/recurrence", "/paiements/wave-test",
                          "/facturation/1/documents/recu?reglement=1", "/facturation/1/documents/relance",
                          "/facturation/encaissements", "/facturation/encaissements?mode=wave",
-                         "/facturation/journal", "/facturation/rapprochement", "/facturation/rapprochement/mouvements/1"):
+                         "/facturation/journal", "/facturation/rapprochement", "/facturation/rapprochement/mouvements/1",
+                         "/facturation/livres", "/facturation/livres?vue=balance", "/facturation/cloture"):
                 self.assertEqual(client.get(path).status_code, 404)
             self.assertEqual(client.post("/facturation/1/documents/relance/export").status_code, 404)
             self.assertEqual(client.post("/facturation/encaissements/export").status_code, 404)
             self.assertEqual(client.post("/facturation/journal/export").status_code, 404)
             self.assertEqual(client.post("/facturation/rapprochement/importer").status_code, 404)
+            self.assertEqual(client.post("/facturation/livres/export").status_code, 404)
+            self.assertEqual(client.post("/facturation/cloture/valider").status_code, 404)
             response = client.post("/open", data={"token": "A" * 43})
             self.assertEqual(response.status_code, 404)
             self.assertEqual(client.get("/open", headers={"Host": "other.test"}).status_code, 400)

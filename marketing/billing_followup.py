@@ -6,6 +6,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from . import billing, owner_visa
+from .accounting_periods import require_open_dates
 from .sales_cycle import checked_date, checked_text
 
 
@@ -91,6 +92,7 @@ def routes(store, render, require_csrf):
                 raise HTTPException(409, "Validez d’abord le montant de taxe du brouillon, y compris s’il est nul.")
             if issued_on > min(date.today().isoformat(), bill["due_on"]):
                 raise HTTPException(400, "La date d’émission doit précéder ou égaler aujourd’hui et l’échéance.")
+            require_open_dates(db, "real", (issued_on,))
             if db.execute("SELECT 1 FROM billing_issued_invoices WHERE reference_key = ?", (key,)).fetchone():
                 raise HTTPException(409, "Un dossier suit déjà ce numéro de facture.")
             db.execute("""
@@ -118,6 +120,7 @@ def routes(store, render, require_csrf):
             check_revision(bill, revision)
             if not bill["issued_on"] <= received_on <= date.today().isoformat():
                 raise HTTPException(400, "Le règlement doit dater de l’émission de la facture ou d’un jour suivant, jusqu’à aujourd’hui.")
+            require_open_dates(db, "real", (received_on,))
             if amount > bill["balance"]:
                 raise HTTPException(409, "Le montant dépasse le solde de la facture.")
             if db.execute("SELECT 1 FROM billing_payments WHERE channel = ? AND reference_key = ? AND reversed_at IS NULL",
@@ -141,6 +144,7 @@ def routes(store, render, require_csrf):
             bill = billing.bill_for(db, bill_id)
             require_issued_subscription(bill)
             check_revision(bill, revision)
+            require_open_dates(db, "real", (date.today().isoformat(),))
             changed = db.execute("""
                 UPDATE billing_payments SET reversed_at = CURRENT_TIMESTAMP, reversal_reason = ?
                 WHERE bill_id = ? AND id = ? AND reversed_at IS NULL

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% set title = 'Grand livre' if vue == 'grand-livre' else 'Balance comptable' %}
+{% block title %}{{ title }} · Torodo{% endblock %}
+{% block head %}<script src="/static/owner-visa.js?v=2" defer></script>{% endblock %}
+{% block content %}
+{% set selection = 'mode=' ~ scope.mode ~ '&product=' ~ scope.product ~ '&start=' ~ scope.start ~ '&end=' ~ scope.end %}
+<a class="back" href="/facturation/journal?{{ selection }}">← Journal comptable</a>
+<div class="page-heading record-heading">
+  <div><h1>{{ title }}</h1><p class="page-intro">Soldes d’ouverture, mouvements de la période et soldes de fin en F CFA.</p></div>
+  <a class="button-link secondary" href="/facturation/cloture?mode={{ 'bank' if scope.mode == 'bank' else 'real' }}">Clôture mensuelle</a>
+</div>
+<nav class="filter-tabs" aria-label="Livres comptables">
+  {% for key, label in [('grand-livre', 'Grand livre'), ('balance', 'Balance comptable')] %}
+  <a href="{{ base }}?vue={{ key }}&amp;{{ selection }}"{% if vue == key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if scope.simulated %}<p class="status-banner">Simulation {{ 'Wave' if scope.wave else 'bancaire' }} · Écritures fictives.</p>{% endif %}
+<div class="stack">
+  <form method="get" action="{{ base }}" class="panel filters" aria-label="Filtrer les comptes">
+    <input type="hidden" name="vue" value="{{ vue }}">
+    <div><label for="books-mode">Espace</label><select id="books-mode" name="mode">
+      {% for key, label in [('real', 'Réel'), ('wave', 'Simulation Wave'), ('bank', 'Simulation bancaire')] %}
+      <option value="{{ key }}"{% if scope.mode == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <div><label for="books-product">Produit</label><select id="books-product" name="product">
+      <option value="0">Tous les produits</option>
+      {% for item in products %}<option value="{{ item.id }}"{% if scope.product == item.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select></div>
+    <div><label for="books-start">Du</label><input id="books-start" name="start" type="date" value="{{ scope.start }}" max="{{ today }}" required></div>
+    <div><label for="books-end">Au</label><input id="books-end" name="end" type="date" value="{{ scope.end }}" max="{{ today }}" required></div>
+    {% if vue == 'grand-livre' %}
+    <div><label for="books-account">Compte</label><select id="books-account" name="compte">
+      <option value="">Tous les comptes</option>
+      {% for key, name in choices.items() %}<option value="{{ key }}"{% if compte == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></div>
+    {% endif %}
+    <button class="secondary">Appliquer les filtres</button>
+  </form>
+  <section class="panel">
+    <h2>Soldes et mouvements par compte</h2>
+    {% if accounts %}
+    <div class="table-wrap record-table" role="region" aria-label="Balance par compte" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Compte</th><th scope="col">Ouverture débit</th><th scope="col">Ouverture crédit</th>
+          <th scope="col">Mouvements débit</th><th scope="col">Mouvements crédit</th>
+          <th scope="col">Fin débit</th><th scope="col">Fin crédit</th></tr></thead>
+        <tbody>
+          {% for item in accounts + [totals] %}
+          <tr><th scope="row" data-label="Compte">{% if loop.last %}Total{% else %}
+            <a href="{{ base }}?vue=grand-livre&amp;{{ selection }}&amp;compte={{ item.key }}">{{ item.name }}</a>{% endif %}</th>
+            {% for field, label in [('opening_debit', 'Ouverture débit'), ('opening_credit', 'Ouverture crédit'),
+                ('debit', 'Mouvements débit'), ('credit', 'Mouvements crédit'),
+                ('closing_debit', 'Fin débit'), ('closing_credit', 'Fin crédit')] %}
+            <td data-label="{{ label }}">{{ xof(item[field]) }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p>Aucun compte mouvementé à cette date pour la sélection.</p>{% endif %}
+  </section>
+  {% if vue == 'grand-livre' %}
+  <section class="panel">
+    <h2>Détail des écritures</h2>
+    {% if rows %}
+    <div class="table-wrap record-table" role="region" aria-label="Mouvements du grand livre" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Compte / date</th><th scope="col">Pièce</th><th scope="col">Débit</th>
+          <th scope="col">Crédit</th><th scope="col">Solde après ligne</th></tr></thead>
+        <tbody>
+          {% for account, row in rows %}
+          <tr><td data-label="Compte / date">{{ account.name }}<br>{{ row.entry.day }}</td>
+            <td data-label="Pièce"><a href="/facturation/{{ row.entry.source.id }}">{{ row.entry.piece }}</a><br>{{ row.entry.label }}</td>
+            <td data-label="Débit">{{ xof(row.debit) }}</td><td data-label="Crédit">{{ xof(row.credit) }}</td>
+            <td data-label="Solde après ligne">{{ xof(row.running|abs) }}{% if row.running %} {{ 'D' if row.running > 0 else 'C' }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p>Aucune écriture sur cette période.</p>{% endif %}
+    {% if page > 1 or more %}
+    <nav class="pagination inline-links" aria-label="Pages du grand livre">
+      {% if page > 1 %}<a href="?vue={{ vue }}&amp;{{ selection }}&amp;compte={{ compte }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+      {% if more %}<a href="?vue={{ vue }}&amp;{{ selection }}&amp;compte={{ compte }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2>Export CSV</h2>
+    <form method="post" action="{{ base }}/export" data-visa="{{ visa_action }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="vue" value="{{ vue }}">
+      <input type="hidden" name="mode" value="{{ scope.mode }}">
+      <input type="hidden" name="product" value="{{ scope.product }}">
+      <input type="hidden" name="start" value="{{ scope.start }}">
+      <input type="hidden" name="end" value="{{ scope.end }}">
+      <input type="hidden" name="compte" value="{{ compte }}">
+      <input type="hidden" name="snapshot" value="{{ snapshot }}">
+      <button>Viser et télécharger le CSV</button>
+    </form>
+    <p data-visa-status class="muted" role="status"></p>
+  </section>
+</div>
+{% endblock %}

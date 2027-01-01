@@ -29,6 +29,9 @@ FEATURES = (
     ("Suivre les impayés", "/facturation?status=overdue", "Factures échues, soldes et brouillons de relance.", "impaye relance retard recu paiement abonnement"),
     ("Suivre les encaissements", "/facturation/encaissements", "Tableau des règlements et export des factures et impayés.", "finance comptabilite export csv reglement paiement arretes"),
     ("Consulter le journal comptable", "/facturation/journal", "Écritures de vente et de trésorerie par produit.", "journal comptable ecriture debit credit comptabilite"),
+    ("Consulter le grand livre", "/facturation/livres", "Détail et soldes des écritures par compte.", "grand livre solde comptabilite"),
+    ("Consulter la balance", "/facturation/livres?vue=balance", "Soldes et mouvements au débit et au crédit.", "balance comptable ouverture cloture"),
+    ("Préparer la clôture mensuelle", "/facturation/cloture", "Contrôles de la balance, écarts bancaires et visa.", "cloture mensuelle periode controle ecart banque"),
     ("Rapprocher un relevé bancaire", "/facturation/rapprochement", "Import CSV, contrôle des virements et écarts.", "banque rapprochement bancaire releve import csv"),
     ("Tester Wave Checkout", "/paiements/wave-test", "Notifications fictives et rapprochement des règlements.", "wave mobile money paiement partiel simulation"),
     ("Planifier la facturation récurrente", "/abonnements", "Brouillons des abonnements actifs.", "facturation recurrente prelevement echeance mensuel annuel"),
@@ -37,7 +40,7 @@ FEATURES = (
     ("Vérifier les connexions", "/integrations", "Connexions Gmail, WhatsApp et activité des agents.", "canal messagerie google oauth whatsapp meta"),
 )
 SCOPED_FEATURES = {"/agents", "/entreprises", "/offres", "/crm", "/campaigns", "/demos",
-                   "/assistant", "/profiles", "/contrats", "/abonnements", "/facturation", "/facturation/encaissements", "/facturation/journal",
+                   "/assistant", "/profiles", "/contrats", "/abonnements", "/facturation", "/facturation/encaissements", "/facturation/journal", "/facturation/livres",
                    "/mise-en-service", "/justificatifs"}
 STOP_WORDS = {"a", "au", "aux", "comment", "d", "de", "des", "du", "en", "et", "faire", "je",
               "l", "la", "le", "les", "mon", "ou", "pour", "sur", "un", "une", "veux"}

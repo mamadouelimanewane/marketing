@@ -9,6 +9,7 @@ import re
 from fastapi import HTTPException
 
 from . import billing
+from .accounting_periods import require_open_dates
 from .prospect_import import normalize
 from .sales_cycle import checked_text
 
@@ -192,6 +193,7 @@ def import_statement(db, mode, label, filename, content, rows):
         else:
             seen[key] = values
             additions.append((external_id, key, booked_on, text, amount, reference, values[-1]))
+    require_open_dates(db, mode, (row[2] for row in additions))
     batch = db.execute("""
         INSERT INTO bank_imports(account_id, file_digest, filename, row_count, added) VALUES (?, ?, ?, ?, ?)
     """, (account, digest, filename, len(rows), len(additions))).lastrowid
@@ -214,6 +216,7 @@ def bank_fixture(db):
         if not product:
             raise HTTPException(404, "Cabinet 360 n’est pas dans le portefeuille.")
         start = today - timedelta(days=8)
+        require_open_dates(db, "bank", ((start + timedelta(days=offset)).isoformat() for offset in (0, 4, 6)))
         lines = [{"label": "Abonnement Cabinet 360 · essai bancaire", "cadence": "month",
                   "quantity": 1, "unit_price": 60000}]
         bill_id = db.execute("""

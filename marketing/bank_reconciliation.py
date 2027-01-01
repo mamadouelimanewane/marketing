@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 
 from . import bank_statements as statements
 from . import owner_visa
+from .accounting_periods import require_open_dates
 from .billing import BANK_SAMPLE_KEY
 from .billing_followup import xof
 from .sales_cycle import checked_text
@@ -163,6 +164,7 @@ def routes(store, render, require_csrf):
             proposals = candidates(db, movement, payment_id=payment)
             if not proposals or not proposals[0]["compatible"] or proposals[0]["prior_match"]:
                 raise HTTPException(409, "Ce règlement ne peut plus être rapproché. Vérifiez le montant, la date et les liens existants.")
+            require_open_dates(db, movement["mode"], (movement["booked_on"], proposals[0]["received_on"]))
             payment_ids = (None, payment) if movement["mode"] == "bank" else (payment, None)
             db.execute("""
                 INSERT INTO bank_matches(movement_id, payment_id, simulated_payment_id) VALUES (?, ?, ?)
@@ -178,6 +180,15 @@ def routes(store, render, require_csrf):
         with store.connect() as db:
             statements.ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")
+            movement = movement_for(db, movement_id)
+            if movement["match_id"] != match_id:
+                raise HTTPException(409, "Ce lien a déjà été retiré ou appartient à un autre mouvement.")
+            linked = db.execute("""
+                SELECT COALESCE(p.received_on, s.received_on) AS received_on FROM bank_matches n
+                LEFT JOIN billing_payments p ON p.id = n.payment_id
+                LEFT JOIN billing_simulated_receipts s ON s.id = n.simulated_payment_id WHERE n.id = ?
+            """, (match_id,)).fetchone()
+            require_open_dates(db, movement["mode"], (movement["booked_on"], linked["received_on"]))
             changed = db.execute("""
                 UPDATE bank_matches SET revoked_at = CURRENT_TIMESTAMP, reason = ?
                 WHERE id = ? AND movement_id = ? AND revoked_at IS NULL

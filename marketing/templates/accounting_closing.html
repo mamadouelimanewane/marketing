@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Clôture mensuelle · Torodo{% endblock %}
+{% block head %}<script src="/static/owner-visa.js?v=2" defer></script>{% endblock %}
+{% macro scope_fields() %}
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <input type="hidden" name="month" value="{{ month }}">
+{% endmacro %}
+{% block content %}
+{% set editable = not active and (not latest or month > latest) %}
+{% set bank = review.bank %}
+<a class="back" href="/facturation/livres?vue=balance&amp;mode={{ mode }}&amp;start={{ start }}&amp;end={{ [end, today]|min }}">← Balance comptable</a>
+<div class="page-heading record-heading">
+  <div><h1>Clôture mensuelle</h1><p class="page-intro">Contrôlez la balance et les relevés bancaires avant de viser la période.</p></div>
+  <a class="button-link secondary" href="/facturation/rapprochement?mode={{ mode }}">Rapprochement bancaire</a>
+</div>
+<nav class="filter-tabs" aria-label="Espaces de clôture">
+  <a href="{{ base }}?mode=real&amp;month={{ month }}"{% if mode == 'real' %} aria-current="page"{% endif %}>Clôture réelle</a>
+  <a href="{{ base }}?mode=bank&amp;month={{ month }}"{% if mode == 'bank' %} aria-current="page"{% endif %}>Simulation bancaire</a>
+</nav>
+{% if mode == 'bank' %}<p class="status-banner">Simulation bancaire · Vérification sur des données fictives.</p>{% endif %}
+<div class="stack">
+  <form method="get" action="{{ base }}" class="panel filters">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <div><label for="closing-month">Mois</label><input id="closing-month" type="month" name="month" value="{{ month }}" max="{{ today.isoformat()[:7] }}" required></div>
+    <button class="secondary">Afficher la période</button>
+  </form>
+  <section class="panel">
+    <h2>{{ 'Période clôturée' if active else 'Balance de la période' }}</h2>
+    <p>{{ review.journal_count }} écriture(s) du {{ start.strftime('%d/%m/%Y') }} au {{ [end, today]|min }} · Tous produits de cet espace.</p>
+    {% if active %}<p class="status-banner">Clôture visée le {{ active.closed_at[:10] }} UTC.</p>{% endif %}
+    <dl><dt>Mouvements débiteurs</dt><dd>{{ xof(review.totals.debit) }}</dd>
+      <dt>Mouvements créditeurs</dt><dd>{{ xof(review.totals.credit) }}</dd>
+      <dt>Soldes débiteurs de fin</dt><dd>{{ xof(review.totals.closing_debit) }}</dd>
+      <dt>Soldes créditeurs de fin</dt><dd>{{ xof(review.totals.closing_credit) }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>Contrôle des relevés par compte</h2>
+    {% for item in bank.controls %}
+    <article>
+      <h3>{{ item.label }}</h3>
+      <dl><dt>Mouvements importés</dt><dd>{{ xof(item.movements) }}</dd>
+        <dt>Écart avec le solde déclaré</dt><dd>{{ xof(item.delta) if item.delta is not none else 'Soldes à renseigner' }}</dd>
+        {% if item.opening_delta is not none %}<dt>Écart d’ouverture avec le mois précédent</dt><dd>{{ xof(item.opening_delta) }}</dd>{% endif %}
+        {% if item.statement_ref %}<dt>Relevé</dt><dd>{{ item.statement_ref }}</dd>{% endif %}
+      </dl>
+      {% if editable %}
+      <form method="post" action="{{ base }}/releve" class="filters">
+        {{ scope_fields() }}<input type="hidden" name="account" value="{{ item.id }}">
+        <div><label for="opening-{{ item.id }}">Solde d’ouverture en F CFA</label>
+          <input id="opening-{{ item.id }}" name="opening" value="{{ item.opening if item.opening is not none else '' }}" required></div>
+        <div><label for="closing-{{ item.id }}">Solde de clôture en F CFA</label>
+          <input id="closing-{{ item.id }}" name="closing" value="{{ item.closing if item.closing is not none else '' }}" required></div>
+        <div><label for="review-ref-{{ item.id }}">Référence du relevé</label>
+          <input id="review-ref-{{ item.id }}" name="statement_ref" value="{{ item.statement_ref or '' }}" maxlength="200" required></div>
+        <button class="secondary">Consigner les soldes</button>
+      </form>
+      {% elif item.statement_ref %}
+      <p>Ouverture {{ xof(item.opening) }} · Clôture {{ xof(item.closing) }}</p>
+      {% endif %}
+    </article>
+    {% else %}<p>Aucun compte avec relevé pour cette période.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <h2>Écarts entre relevés et journal</h2>
+    <dl><dt>Net des mouvements importés</dt><dd>{{ xof(bank.imported) }}</dd>
+      <dt>Net du compte Banque dans le journal</dt><dd>{{ xof(bank.ledger) }}</dd>
+      <dt>Écart net</dt><dd><strong>{{ xof(bank.delta) }}</strong></dd>
+    </dl>
+    {% if bank.gaps %}
+    <ul class="items">
+      {% for gap in bank.gaps[:20] %}
+      <li><a href="{{ gap.href }}">{{ gap.ref }}</a> · {{ gap.day }} · {{ xof(gap.amount) }}
+        <br>{{ gap.issue }} · {{ gap.label }}</li>
+      {% endfor %}
+    </ul>
+    {% if bank.gaps|length > 20 %}<p class="muted">20 écarts affichés sur {{ bank.gaps|length }}. Le dossier de clôture reprend la liste complète.</p>{% endif %}
+    {% else %}<p>Aucun écart à examiner.</p>{% endif %}
+    {% if editable %}
+    <form method="post" action="{{ base }}/note">
+      {{ scope_fields() }}
+      <label for="bank-review-note">Justification des écarts</label>
+      <textarea id="bank-review-note" name="note" rows="3" maxlength="6000">{{ review.note }}</textarea>
+      <button class="secondary">Consigner la justification</button>
+    </form>
+    {% elif review.note %}<p class="draft-body">{{ review.note }}</p>{% endif %}
+  </section>
+  <section class="panel">
+    {% if active %}
+    <h2>Dossier de clôture</h2>
+    <form method="post" action="{{ base }}/export" data-visa="{{ export_action }}">
+      {{ scope_fields() }}<input type="hidden" name="snapshot" value="{{ snapshot }}">
+      <button>Viser et télécharger le dossier ZIP</button>
+    </form>
+    {% if latest == month %}
+    <details class="choice-disclosure">
+      <summary>Rouvrir le mois</summary>
+      <form method="post" action="{{ base }}/reouvrir" data-visa="{{ reopen_action }}"
+            data-opportunity="{{ active.id }}" data-draft="{{ active.id }}">
+        {{ scope_fields() }}
+        <input type="hidden" name="record" value="{{ active.id }}">
+        <input type="hidden" name="version_id" value="1">
+        <label for="reopen-reason">Motif de réouverture</label><input id="reopen-reason" name="reason" maxlength="600" required>
+        <button class="secondary">Viser et rouvrir le mois</button>
+      </form>
+    </details>
+    {% else %}<p>Pour modifier cette période, rouvrez d’abord la clôture de {{ latest }}.</p>{% endif %}
+    {% else %}
+    <h2>Validation de la clôture</h2>
+    {% if review.blockers %}
+    <ul class="items">{% for blocker in review.blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>
+    {% else %}
+    <p>Le visa fige le dossier du mois. Les données jusqu’à la fin de la période restent protégées jusqu’à réouverture.</p>
+    <form method="post" action="{{ base }}/valider" data-visa="{{ close_action }}">
+      {{ scope_fields() }}<input type="hidden" name="snapshot" value="{{ snapshot }}">
+      <button>Viser et clôturer le mois</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    <p data-visa-status class="muted" role="status"></p>
+  </section>
+  {% if history %}
+  <section class="panel">
+    <h2>Historique des visas</h2>
+    <ul class="items">{% for item in history %}
+      <li>Clôturé le {{ item.closed_at[:10] }}{% if item.reopened_at %}<br>Rouvert le {{ item.reopened_at[:10] }} · {{ item.reopen_reason }}{% endif %}</li>
+    {% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

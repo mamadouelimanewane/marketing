@@ -146,6 +146,14 @@ Dans **Facturation → Rapprochement bancaire**, importez un CSV UTF‑8 en XOF 
 
 Le rapprochement lie un crédit du relevé à un virement déjà consigné, de même montant et à trois jours près. La référence commune signale une proposition forte. Les écarts, débits et crédits non identifiés restent disponibles pour examen. La confirmation ou le retrait d’un lien requiert un visa personnel et reste dans l’historique. Un import ou un rapprochement ne crée aucun règlement et ne modifie aucun solde. Le scénario **Simulation bancaire** inclut un relevé fictif Cabinet 360.
 
+## Grand livre, balance et clôture mensuelle
+
+Le **Grand livre** détaille les écritures par compte avec le solde après chaque ligne. La **Balance comptable** reprend les soldes d’ouverture, les mouvements et les soldes de fin au débit et au crédit. Les deux vues reprennent le journal et se filtrent par produit, dates et espace. Leur CSV demande le visa personnel.
+
+La **Clôture mensuelle** couvre tous les produits de l’espace, car les relevés peuvent être partagés. Renseignez les soldes d’ouverture et de fin du relevé de chaque compte. La clôture vérifie leur concordance avec les mouvements importés et, si le mois précédent est clôturé, la continuité du solde d’ouverture. Les écarts entre le journal et les relevés restent détaillés et demandent une justification avant le visa. La clôture est disponible après la fin du mois.
+
+Le visa fige un dossier ZIP avec le journal, le grand livre, la balance et les contrôles bancaires. Tant qu’une clôture est active, les écritures et rapprochements datés jusqu’à la fin du mois sont protégés. La réouverture, dans l’ordre du mois le plus récent, est motivée et visée. Le téléchargement du dossier clôturé demande son propre visa.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.
