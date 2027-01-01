@@ -5,11 +5,11 @@
 <a class="back" href="/facturation?mode={{ bill.mode }}&amp;product={{ bill.product_id }}">← Facturation du produit</a>
 <div class="page-heading record-heading">
   <div>
-    <h1>{{ 'Simulation' if bill.mode == 'simulation' else 'Brouillon de facture' }} · {{ bill.organization }}</h1>
+    <h1>{{ 'Simulation' if bill.mode == 'simulation' else 'Facture ' ~ bill.invoice_ref if bill.issued_on else 'Brouillon de facture' }} · {{ bill.organization }}</h1>
     <p class="page-intro">{{ bill.product_name }} · {{ cadences[bill.cadence] }} · {{ states[bill.state] }}{% if bill.late %} · En retard{% endif %}</p>
   </div>
   {% if wave_simulation %}
-    <a class="button-link" href="/paiements/wave-test">Ouvrir le simulateur Wave</a>
+    <a class="button-link" href="/paiements/wave-test{% if wave_overdue %}?scenario=retard{% endif %}">Ouvrir le simulateur Wave</a>
   {% elif bill.subscription_id %}
     <a class="button-link secondary" href="/abonnements/{{ bill.subscription_id }}">Abonnement</a>
   {% elif bill.contract_id %}
@@ -18,7 +18,7 @@
 </div>
 <div class="stack">
   <section class="panel">
-    <h2>{{ 'Montants fictifs' if bill.mode == 'simulation' else 'Montants à vérifier' }}</h2>
+    <h2>{{ 'Montants fictifs' if bill.mode == 'simulation' else 'Montants facturés' if bill.issued_on else 'Montants à vérifier' }}</h2>
     <div class="table-wrap record-table" role="region" aria-label="Lignes de facturation" tabindex="0">
       <table>
         <thead><tr><th scope="col">Libellé</th><th scope="col">Quantité</th><th scope="col">Prix unitaire HT</th></tr></thead>
@@ -35,16 +35,19 @@
       <dt>Total HT</dt><dd>{{ xof(bill.subtotal) }}</dd>
       <dt>Taxe</dt><dd>{{ xof(bill.tax_amount) if bill.tax_amount is not none else 'À confirmer' }}</dd>
       {% if bill.tax_basis %}<dt>Justification</dt><dd class="draft-body">{{ bill.tax_basis }}</dd>{% endif %}
-      {% if bill.total is not none %}<dt>{{ 'Total simulé' if bill.mode == 'simulation' else 'Total estimé' }}</dt><dd>{{ xof(bill.total) }}</dd>{% endif %}
-      {% if bill.simulated_on %}
-      <dt>Règlements fictifs</dt><dd>{{ xof(bill.paid) }}</dd>
-      <dt>Solde fictif</dt><dd><strong>{{ xof(bill.balance) }}</strong></dd>
+      {% if bill.total is not none %}<dt>{{ 'Total simulé' if bill.mode == 'simulation' else 'Total facturé' if bill.issued_on else 'Total estimé' }}</dt><dd>{{ xof(bill.total) }}</dd>{% endif %}
+      {% if bill.balance is not none %}
+      <dt>{{ 'Règlements fictifs' if bill.mode == 'simulation' else 'Règlements constatés' }}</dt><dd>{{ xof(bill.paid) }}</dd>
+      <dt>{{ 'Solde fictif' if bill.mode == 'simulation' else 'Reste dû' }}</dt><dd><strong>{{ xof(bill.balance) }}</strong></dd>
       {% endif %}
-      <dt>Date prévue</dt><dd>{{ bill.planned_on }}</dd>
+      {% if bill.issued_on %}<dt>Émise le</dt><dd>{{ bill.issued_on }}</dd>{% else %}<dt>Date prévue</dt><dd>{{ bill.planned_on }}</dd>{% endif %}
       <dt>Échéance</dt><dd>{{ bill.due_on }}</dd>
     </dl>
+    {% if bill.late %}
+    <a class="button-link secondary" href="/facturation/{{ bill.id }}/documents/relance">Ouvrir le brouillon de relance{{ ' fictive' if bill.mode == 'simulation' else '' }}</a>
+    {% endif %}
   </section>
-  {% if not bill.simulated_on %}
+  {% if not bill.simulated_on and not bill.issued_on %}
   <section class="panel">
     <h2>Échéance et paramètres</h2>
     <form method="post" action="/facturation/{{ bill.id }}">
@@ -64,35 +67,79 @@
     </form>
   </section>
   {% endif %}
-  {% if bill.mode == 'simulation' %}
+  {% if bill.subscription_id and not bill.issued_on %}
   <section class="panel">
-    {% if bill.simulated_on %}
-    <h2>Historique des règlements fictifs</h2>
+    <h2>Suivre une facture déjà émise</h2>
+    {% if bill.tax_amount is not none %}
+    <p>Reprenez le numéro et la date de la facture déjà émise. L’enregistrement fige le montant et ouvre le suivi des règlements.</p>
+    <form method="post" action="/facturation/{{ bill.id }}/facture-emise">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ bill.revision }}">
+      <div class="form-grid">
+        <div><label for="invoice-reference">Numéro de facture</label><input id="invoice-reference" name="reference" maxlength="150" required></div>
+        <div><label for="invoice-date">Date d’émission</label><input id="invoice-date" name="issued_on" type="date" max="{{ [today, bill.due_on]|min }}" required></div>
+      </div>
+      <button class="secondary">Consigner la facture émise</button>
+    </form>
+    {% else %}
+    <p>Vérifiez et enregistrez le montant de taxe du brouillon avant de consigner la facture émise.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if bill.balance is not none %}
+  <section class="panel">
+    <h2>{{ 'Historique des règlements fictifs' if bill.mode == 'simulation' else 'Règlements et reçus' }}</h2>
     {% if receipts %}
     <ul class="items">
       {% for receipt in receipts %}
       <li>
-        <strong>{{ xof(receipt.amount) }} · {{ channels[receipt.channel] }}</strong>
+        <strong>{{ xof(receipt.amount) }} · {{ 'Wave (fictif)' if wave_simulation else payment_channels[receipt.channel] }}</strong>
         <p>{{ receipt.received_on }} · Réf. {{ receipt.reference }} · {{ receipt.evidence }}</p>
         {% if receipt.reversed_at %}
         <p class="muted">Corrigé le {{ receipt.reversed_at[:10] }} · {{ receipt.reversal_reason }}</p>
-        {% elif not wave_simulation %}
+        {% else %}
+        <a href="/facturation/{{ bill.id }}/documents/recu?reglement={{ receipt.id }}">Voir le reçu{{ ' fictif' if bill.mode == 'simulation' else '' }} · {{ xof(receipt.amount) }}</a>
+        {% if not wave_simulation %}
         <details class="choice-disclosure">
-          <summary>Corriger cette saisie fictive</summary>
-          <form method="post" action="/facturation/{{ bill.id }}/reglements-simules/{{ receipt.id }}/annuler">
+          <summary>Corriger cette saisie{{ ' fictive' if bill.mode == 'simulation' else '' }}</summary>
+          {% set ledger = 'reglements-simules' if bill.mode == 'simulation' else 'reglements-constates' %}
+          <form method="post" action="/facturation/{{ bill.id }}/{{ ledger }}/{{ receipt.id }}/annuler">
             <input type="hidden" name="token" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ bill.revision }}">
             <label for="correction-{{ receipt.id }}">Motif</label>
             <input id="correction-{{ receipt.id }}" name="reason" maxlength="600" required>
             <button class="secondary">Consigner la correction</button>
           </form>
         </details>
         {% endif %}
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
-    {% else %}<p>Aucun règlement fictif consigné.</p>{% endif %}
-    {% if bill.balance > 0 and not wave_simulation %}
-    <h3>Ajouter un règlement fictif</h3>
+    {% else %}
+    <p>{{ 'Aucun règlement fictif consigné.' if bill.mode == 'simulation' else 'Aucun règlement constaté.' }}</p>
+    {% endif %}
+    {% if bill.issued_on and bill.balance > 0 %}
+    <h3>Consigner un règlement reçu</h3>
+    <form method="post" action="/facturation/{{ bill.id }}/reglements-constates">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ bill.revision }}">
+      <div class="form-grid">
+        <div><label for="received-amount">Montant reçu en F CFA</label><input id="received-amount" name="amount" type="number" min="1" step="1" max="{{ bill.balance }}" required></div>
+        <div><label for="received-date">Date du règlement</label><input id="received-date" name="received_on" type="date" min="{{ bill.issued_on }}" max="{{ today }}" value="{{ today }}" required></div>
+      </div>
+      <label for="received-channel">Canal</label><select id="received-channel" name="channel">{% for key,label in payment_channels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <label for="received-ref">Référence de transaction</label><input id="received-ref" name="reference" maxlength="150" required>
+      <label for="received-evidence">Référence du justificatif</label><input id="received-evidence" name="evidence" maxlength="800" required>
+      <button class="secondary">Consigner le règlement</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if bill.mode == 'simulation' and not wave_simulation and (not bill.simulated_on or bill.balance > 0) %}
+  <section class="panel">
+    {% if bill.simulated_on %}
+    <h2>Ajouter un règlement fictif</h2>
     <form method="post" action="/facturation/{{ bill.id }}/reglements-simules">
       <input type="hidden" name="token" value="{{ csrf }}">
       <div class="form-grid">
@@ -104,7 +151,6 @@
       <label for="receipt-proof">Justificatif fictif</label><input id="receipt-proof" name="evidence" maxlength="800" required>
       <button>Consigner le règlement fictif</button>
     </form>
-    {% endif %}
     {% else %}
     <h2>Tester un règlement</h2>
     <p>Figez les montants et l’échéance du scénario avant de consigner un règlement fictif.</p>

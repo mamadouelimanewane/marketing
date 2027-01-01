@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from marketing.app import create_app
+from marketing.billing import WAVE_OVERDUE_KEY
 from marketing.storage import Storage
 from marketing.wave_test import BASE, dispatch, read_signed_event, signature_for, simulated_event
 
@@ -83,3 +84,41 @@ class WaveTestTests(TestCase):
         with self.assertRaises(HTTPException) as expired:
             read_signed_event(body, header, secret, now + 301)
         self.assertEqual(expired.exception.status_code, 403)
+
+    def test_overdue_recurring_scenario_receipts_and_reminder_follow_the_wave_balance(self):
+        query = "?scenario=retard"
+        self.assertEqual(self.post(BASE + query).status_code, 200)
+        with self.store.connect() as db:
+            sample = db.execute("SELECT * FROM billing_drafts WHERE source_key = ?", (WAVE_OVERDUE_KEY,)).fetchone()
+        path = f"/facturation/{sample['id']}"
+        receipt = path + "/documents/recu"
+        reminder = path + "/documents/relance"
+        list_path = "/facturation?mode=simulation&status=overdue"
+        self.assertIn("Solde restant : 60 000 F CFA", self.client.get(reminder).text)
+        self.assertIn(path, self.client.get(list_path).text)
+        self.assertNotIn(path, self.client.get("/facturation?status=overdue").text)
+
+        for amount in (25000, 35000):
+            self.assertEqual(self.post(BASE + "/sessions" + query, amount=amount).status_code, 200)
+            with self.store.connect() as db:
+                session = db.execute("SELECT id FROM wave_test_sessions WHERE state = 'open'").fetchone()["id"]
+            status = BASE + f"/sessions/{session}/notification"
+            self.assertEqual(self.post(status, outcome="success").status_code, 409)
+            self.assertEqual(self.post(status + query, outcome="success").status_code, 200)
+            with self.store.connect() as db:
+                row = db.execute("SELECT id, reference FROM billing_simulated_receipts WHERE amount = ?", (amount,)).fetchone()
+            preview = self.client.get(receipt, params={"reglement": row["id"]})
+            self.assertIn("DOCUMENT FICTIF", preview.text)
+            self.assertIn(row["reference"], preview.text)
+            self.assertIn(f"Montant reçu : {amount:,}".replace(",", " ") + " F CFA", preview.text)
+            self.assertEqual(self.post(receipt + f"/export?reglement={row['id']}", version_id=2).status_code, 409)
+            if amount == 25000:
+                self.assertIn("Solde restant : 35 000 F CFA", self.client.get(reminder).text)
+                with self.store.connect() as db:
+                    event = db.execute("SELECT id FROM wave_test_events").fetchone()["id"]
+                self.assertEqual(self.post(BASE + f"/evenements/{event}/rejouer" + query).status_code, 200)
+        self.assertEqual(self.client.get(reminder).status_code, 409)
+        self.assertNotIn(path, self.client.get(list_path).text)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM billing_simulated_receipts").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM billing_payments").fetchone()[0], 0)

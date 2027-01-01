@@ -26,6 +26,7 @@ FEATURES = (
     ("Suivre la mise en service", "/mise-en-service", "Checklists, référents, dates cibles et blocages.", "onboarding configuration activation formation recette deploiement"),
     ("Ouvrir le coffre de justificatifs", "/justificatifs", "Pièces privées des contrats et abonnements.", "coffre fichier piece document preuve pdf signature"),
     ("Préparer une facture", "/facturation", "Brouillons issus des contrats et des abonnements.", "finance facture facturation echeance montant taxe tva"),
+    ("Suivre les impayés", "/facturation?status=overdue", "Factures échues, soldes et brouillons de relance.", "impaye relance retard recu paiement abonnement"),
     ("Tester Wave Checkout", "/paiements/wave-test", "Notifications fictives et rapprochement des règlements.", "wave mobile money paiement partiel simulation"),
     ("Planifier la facturation récurrente", "/abonnements", "Brouillons des abonnements actifs.", "facturation recurrente prelevement echeance mensuel annuel"),
     ("Simuler un règlement", "/facturation?mode=simulation", "Rapprochement fictif, paiements partiels et solde.", "simulation paiement encaissement rapprochement baobab"),
@@ -149,11 +150,17 @@ def records_sql(tables, kind):
                 WHERE (:product = 0 OR o.product_id = :product)
             """)
         if "billing_drafts" in tables:
-            queries.append("""
-                SELECT 'customers', b.organization, 'Brouillon de facture · ' || b.product_name, pr.country,
+            label = "'Brouillon de facture'"
+            invoice_join = ""
+            if "billing_issued_invoices" in tables:
+                label = "COALESCE('Facture ' || i.reference, 'Brouillon de facture')"
+                invoice_join = "LEFT JOIN billing_issued_invoices i ON i.bill_id = b.id"
+            queries.append(f"""
+                SELECT 'customers', b.organization, {label} || ' · ' || b.product_name, pr.country,
                        '/facturation/' || b.id, b.organization,
-                       b.organization || ' ' || b.product_name || ' facture facturation'
+                       b.organization || ' ' || b.product_name || ' facturation ' || {label}
                 FROM billing_drafts b JOIN customer_contracts c ON c.id = b.contract_id
+                {invoice_join}
                 JOIN opportunities o ON o.id = c.opportunity_id JOIN prospects pr ON pr.id = o.prospect_id
                 WHERE b.mode = 'draft' AND (:product = 0 OR b.product_id = :product)
             """)

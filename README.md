@@ -124,6 +124,14 @@ Dans **Périodes de facturation → Facturation récurrente**, activez la prépa
 
 Le **Simulateur Wave** de l’espace Facturation reproduit hors ligne des notifications Checkout signées. Il rapproche les montants fictifs selon la référence, la devise et l’identité de transaction et garde l’historique des rejets et répétitions. Aucun portefeuille ou identifiant marchand n’est requis. [Notifications Wave Checkout](https://docs.wave.com/webhook)
 
+## Préparer les reçus et relances d’impayés
+
+Dans un brouillon récurrent, vérifiez les montants puis consignez le numéro et la date d’une facture déjà émise. Chaque règlement constaté est associé à la facture, avec sa référence et son justificatif. Le reçu concerne un règlement individuel. Une correction conserve la trace de la saisie et retire le reçu correspondant.
+
+Dans **Facturation**, choisissez **Impayés échus** pour ouvrir une relance. Le brouillon reprend l’échéance, les règlements constatés et le reste dû. Il disparaît dès que le solde est nul. Les aperçus sont internes. Le téléchargement du texte d’un document réel exige le visa personnel pour la version affichée. Cette fonction consigne des paiements déjà reçus et ne possède aucun canal d’envoi.
+
+L’onglet **Reçus et impayés** du simulateur Wave utilise une facture mensuelle fictive déjà échue. Son dossier permet de vérifier l’évolution de la relance après des règlements partiels et de consulter les reçus fictifs.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.

@@ -9,11 +9,15 @@
   </div>
   {% if bill %}<a class="button-link secondary" href="/facturation/{{ bill.id }}">Voir le dossier fictif</a>{% endif %}
 </div>
+<nav class="filter-tabs" aria-label="Scénarios Wave">
+  <a href="{{ base }}"{% if scenario == 'standard' %} aria-current="page"{% endif %}>Rapprochement</a>
+  <a href="{{ base }}?scenario=retard"{% if scenario == 'retard' %} aria-current="page"{% endif %}>Reçus et impayés</a>
+</nav>
 {% if not bill %}
 <section class="panel">
   <h2>Scénario Cabinet 360</h2>
-  <p>Testez les règlements partiels et le rapprochement des notifications sur un dossier fictif de 60 000 F CFA.</p>
-  <form method="post" action="{{ base }}">
+  <p>{{ 'Testez une relance sur une facture mensuelle échue de 60 000 F CFA, puis vérifiez les reçus des règlements fictifs.' if scenario == 'retard' else 'Testez les règlements partiels et le rapprochement des notifications sur un dossier fictif de 60 000 F CFA.' }}</p>
+  <form method="post" action="{{ base }}{{ query }}">
     <input type="hidden" name="token" value="{{ csrf }}">
     <button>Ouvrir le scénario Wave fictif</button>
   </form>
@@ -28,7 +32,7 @@
       <dt>Reste dû</dt><dd><strong>{{ xof(bill.balance) }}</strong></dd>
     </dl>
     {% if bill.balance > 0 and not (sessions|selectattr('state', 'equalto', 'open')|list) %}
-    <form method="post" action="{{ base }}/sessions">
+    <form method="post" action="{{ base }}/sessions{{ query }}">
       <input type="hidden" name="token" value="{{ csrf }}">
       <label for="wave-amount">Montant de la session fictive en F CFA</label>
       <input id="wave-amount" type="number" name="amount" min="1" max="{{ bill.balance }}" step="1" required>
@@ -47,7 +51,7 @@
           <span class="tag">{{ states[session.state] }}</span>
         </div>
         {% if session.state == 'open' %}
-        <form class="filters" method="post" action="{{ base }}/sessions/{{ session.id }}/notification">
+        <form class="filters" method="post" action="{{ base }}/sessions/{{ session.id }}/notification{{ query }}">
           <input type="hidden" name="token" value="{{ csrf }}">
           <div>
             <label for="wave-outcome-{{ session.id }}">Notification à simuler</label>
@@ -57,7 +61,7 @@
           </div>
           <button>Simuler la notification</button>
         </form>
-        <form method="post" action="{{ base }}/sessions/{{ session.id }}/annuler">
+        <form method="post" action="{{ base }}/sessions/{{ session.id }}/annuler{{ query }}">
           <input type="hidden" name="token" value="{{ csrf }}">
           <button class="secondary">Annuler la session fictive</button>
         </form>
@@ -77,7 +81,7 @@
           <strong>{{ event.outcome }}</strong>
           <div class="muted">{{ event.id }} · {{ event.received_at }} UTC{% if event.retries %} · {{ event.retries }} répétition{{ 's' if event.retries > 1 }} ignorée{{ 's' if event.retries > 1 }}{% endif %}</div>
         </div>
-        <form method="post" action="{{ base }}/evenements/{{ event.id }}/rejouer">
+        <form method="post" action="{{ base }}/evenements/{{ event.id }}/rejouer{{ query }}">
           <input type="hidden" name="token" value="{{ csrf }}">
           <button class="secondary">Rejouer<span class="sr-only"> {{ event.id }}</span></button>
         </form>

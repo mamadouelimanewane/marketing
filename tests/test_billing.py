@@ -2,10 +2,14 @@ from datetime import date, timedelta
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from webauthn.helpers import bytes_to_base64url
 
+from marketing import owner_visa
 from marketing.app import create_app
 from marketing.recurring import first_period_at_or_after, prepare_due_drafts
 from marketing.sales_cycle_store import create_subscriptions, ensure_schema
@@ -136,6 +140,70 @@ class BillingTests(TestCase):
         self.assertEqual(self.post(f"{action}/{second}/annuler", reason="Autre motif").status_code, 409)
         self.assertEqual(self.post(action, **{**receipt, "reference": "BAOBAB-02", "amount": "35000",
                                              "evidence": "Justificatif fictif B"}).status_code, 409)
+
+    def test_receipts_and_overdue_balance_for_an_issued_recurring_invoice_require_visa_for_export(self):
+        product, sub_id = self.signed_contract()
+        draft = self.post(f"/abonnements/{sub_id}/facturation", period_on=self.start).url.path
+        queue = f"/facturation?product={product}&status=overdue"
+        reminder = draft + "/documents/relance"
+        invoice = {"reference": "FICTIF-2027-001", "issued_on": self.start, "revision": 2}
+
+        self.assertNotIn(draft, self.client.get(queue).text)
+        self.assertEqual(self.client.get(reminder).status_code, 409)
+        self.assertEqual(self.post(draft + "/facture-emise", **{**invoice, "revision": 1}).status_code, 409)
+        update = {"revision": 1, "planned_on": self.start, "due_on": self.yesterday, "tax_amount": "0",
+                  "tax_basis": "Hypothèse fictive"}
+        self.assertEqual(self.post(draft, **update).status_code, 200)
+        self.assertEqual(self.post(draft + "/facture-emise", **invoice).status_code, 200)
+        self.assertEqual(self.post(draft, **{**update, "revision": 3}).status_code, 409)
+        self.assertIn(draft, self.client.get(queue).text)
+        self.assertIn("Solde restant : 40 000 F CFA", self.client.get(reminder).text)
+
+        with self.store.connect() as db:
+            owner_visa.ensure_schema(db)
+            db.execute("""
+                INSERT INTO owner_visa_credential(id, origin, credential_id, public_key, sign_count, created_at)
+                VALUES (1, 'http://localhost', ?, ?, 0, 0)
+            """, (bytes_to_base64url(b"test-owner"), bytes_to_base64url(b"test-key")))
+        bill_id = int(draft.rsplit("/", 1)[1])
+        old_visa = self.post("/visa/challenge", action=owner_visa.REMINDER_EXPORT, opportunity=bill_id,
+                             draft=bill_id, version=3).json()["ticket"]
+
+        ledger = draft + "/reglements-constates"
+        payment = {"revision": 3, "amount": 15000, "channel": "wave", "reference": "TX-FICTIF-1",
+                   "received_on": self.today, "evidence": "Relevé fictif"}
+        self.assertEqual(self.post(ledger, **{**payment, "amount": 40001}).status_code, 409)
+        self.assertEqual(self.post(ledger, **payment).status_code, 200)
+        self.assertEqual(self.post(ledger, **{**payment, "revision": 4}).status_code, 409)
+        self.assertIn("Solde restant : 25 000 F CFA", self.client.get(reminder).text)
+        self.assertEqual(self.post(reminder + "/export", version_id=3, visa_ticket=old_visa,
+                                   visa_assertion='{"test":true}').status_code, 409)
+        with self.store.connect() as db:
+            payment_id = db.execute("SELECT id FROM billing_payments").fetchone()["id"]
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM billing_simulated_receipts").fetchone()[0], 0)
+        receipt = draft + "/documents/recu"
+        self.assertIn("Montant reçu : 15 000 F CFA", self.client.get(receipt, params={"reglement": payment_id}).text)
+        receipt_export = receipt + f"/export?reglement={payment_id}"
+        self.assertEqual(self.post(receipt_export, version_id=4).status_code, 403)
+        self.assertEqual(self.post(reminder + "/export", version_id=4).status_code, 403)
+        new_visa = self.post("/visa/challenge", action=owner_visa.RECEIPT_EXPORT, opportunity=bill_id,
+                             draft=payment_id, version=4).json()["ticket"]
+        confirmation = {"version_id": 4, "visa_ticket": new_visa, "visa_assertion": '{"test":true}'}
+        with patch.object(owner_visa, "verify_authentication_response",
+                          return_value=SimpleNamespace(credential_id=b"test-owner", new_sign_count=1)) as verify:
+            self.assertEqual(self.post(reminder + "/export", **confirmation).status_code, 403)
+            downloaded = self.post(receipt_export, **confirmation)
+            self.assertEqual(downloaded.status_code, 200)
+            self.assertIn("attachment;", downloaded.headers["Content-Disposition"])
+            self.assertIn("TX-FICTIF-1", downloaded.text)
+            self.assertEqual(self.post(receipt_export, **confirmation).status_code, 403)
+            verify.assert_called_once()
+        self.assertEqual(self.post(ledger + f"/{payment_id}/annuler", revision=4, reason="Erreur de saisie").status_code, 200)
+        self.assertEqual(self.client.get(receipt, params={"reglement": payment_id}).status_code, 409)
+        self.assertIn("Solde restant : 40 000 F CFA", self.client.get(reminder).text)
+        self.assertEqual(self.post(ledger, **{**payment, "revision": 5, "amount": 40000}).status_code, 200)
+        self.assertNotIn(draft, self.client.get(queue).text)
+        self.assertEqual(self.client.get(reminder).status_code, 409)
 
 
     def test_active_recurrence_prepares_a_single_draft_and_skips_a_suspension(self):

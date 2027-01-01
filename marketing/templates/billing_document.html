@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Torodo{% endblock %}
+{% block head %}{% if bill.issued_on %}<script src="/static/owner-visa.js?v=1" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<a class="back" href="/facturation/{{ bill.id }}">← Dossier de facturation</a>
+<div class="page-heading">
+  <h1>{{ title }}{% if bill.mode == 'simulation' %} fictif{% endif %}</h1>
+  <p class="page-intro">{{ bill.organization }} · {{ bill.product_name }}</p>
+</div>
+<section class="panel">
+  <h2>Aperçu</h2>
+  {% if subject %}<p><strong>{{ subject }}</strong></p>{% endif %}
+  <p class="draft-body">{{ body }}</p>
+</section>
+{% if bill.issued_on %}
+<section class="panel">
+  <h2>Téléchargement privé</h2>
+  <p>Confirmez le téléchargement de cette version avec votre <a href="/visa">visa personnel</a>.</p>
+  <form method="post" action="/facturation/{{ bill.id }}/documents/{{ kind }}/export{% if payment_id %}?reglement={{ payment_id }}{% endif %}"
+        data-visa="{{ action }}" data-opportunity="{{ bill.id }}" data-draft="{{ payment_id or bill.id }}">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <input type="hidden" name="version_id" value="{{ bill.revision }}">
+    <button>Viser et télécharger le texte</button>
+  </form>
+  <p data-visa-status class="muted" role="status"></p>
+</section>
+{% endif %}
+{% endblock %}

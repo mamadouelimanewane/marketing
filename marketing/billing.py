@@ -1,4 +1,4 @@
-"""Préparation de la facturation et rapprochement dans un environnement de simulation."""
+"""Brouillons de facture, soldes et scénarios de rapprochement."""
 from datetime import date, timedelta
 import json
 import re
@@ -54,21 +54,49 @@ SCHEMA = (
         reversal_reason TEXT,
         UNIQUE(bill_id, channel, reference_key)
     )""",
+    """CREATE TABLE IF NOT EXISTS billing_issued_invoices (
+        bill_id INTEGER PRIMARY KEY REFERENCES billing_drafts(id),
+        reference TEXT NOT NULL,
+        reference_key TEXT NOT NULL UNIQUE,
+        issued_on TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS billing_payments (
+        id INTEGER PRIMARY KEY,
+        bill_id INTEGER NOT NULL REFERENCES billing_issued_invoices(bill_id),
+        channel TEXT NOT NULL CHECK(channel IN ('bank', 'wave', 'mobile', 'other')),
+        reference TEXT NOT NULL,
+        reference_key TEXT NOT NULL,
+        amount INTEGER NOT NULL CHECK(amount > 0),
+        received_on TEXT NOT NULL,
+        evidence TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reversed_at TEXT,
+        reversal_reason TEXT
+    )""",
+    """CREATE INDEX IF NOT EXISTS billing_payments_bill ON billing_payments(bill_id)""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS billing_payments_active_ref ON billing_payments(channel, reference_key)
+        WHERE reversed_at IS NULL""",
 )
 CHANNELS = {"bank": "Virement", "mobile": "Paiement mobile", "other": "Autre"}
-MODES = {"draft": "Brouillons de facture", "simulation": "Simulations"}
-STATES = {"prepared": "Brouillon", "testing": "Simulation à lancer", "unpaid": "Solde ouvert",
+PAYMENT_CHANNELS = {**CHANNELS, "wave": "Wave"}
+MODES = {"draft": "Factures et brouillons", "simulation": "Simulations"}
+STATES = {"prepared": "Brouillon", "testing": "Simulation à lancer", "unpaid": "À régler",
           "partial": "Partiellement réglée", "paid": "Soldée"}
 MAX_MONEY = 60_000_000_000_000
 SAMPLE_KEY = "simulation:cabinet360:pilot-v1"
 WAVE_SAMPLE_KEY = "simulation:cabinet360:wave-v1"
+WAVE_OVERDUE_KEY = "simulation:cabinet360:wave-overdue-v1"
+WAVE_KEYS = {WAVE_SAMPLE_KEY, WAVE_OVERDUE_KEY}
 BILLS = """
-    SELECT b.*, COALESCE(r.paid, 0) AS paid
+    SELECT b.*, i.reference AS invoice_ref, i.issued_on,
+        COALESCE(CASE b.mode WHEN 'simulation' THEN (
+            SELECT SUM(amount) FROM billing_simulated_receipts WHERE bill_id = b.id AND reversed_at IS NULL
+        ) ELSE (
+            SELECT SUM(amount) FROM billing_payments WHERE bill_id = b.id AND reversed_at IS NULL
+        ) END, 0) AS paid
     FROM billing_drafts b
-    LEFT JOIN (
-        SELECT bill_id, SUM(amount) AS paid FROM billing_simulated_receipts
-        WHERE reversed_at IS NULL GROUP BY bill_id
-    ) r ON r.bill_id = b.id
+    LEFT JOIN billing_issued_invoices i ON i.bill_id = b.id
 """
 
 
@@ -90,16 +118,14 @@ def money(value, *, optional=False, positive=False):
 
 
 def describe(row, today):
-    if row["mode"] == "draft":
-        state = "prepared"
-    elif not row["simulated_on"]:
-        state = "testing"
-    elif row["paid"] == row["subtotal"] + row["tax_amount"]:
+    total = None if row["tax_amount"] is None else row["subtotal"] + row["tax_amount"]
+    balance = total - row["paid"] if row["simulated_on"] or row["issued_on"] else None
+    if balance is None:
+        state = "testing" if row["mode"] == "simulation" else "prepared"
+    elif balance == 0:
         state = "paid"
     else:
         state = "partial" if row["paid"] else "unpaid"
-    total = None if row["tax_amount"] is None else row["subtotal"] + row["tax_amount"]
-    balance = total - row["paid"] if row["simulated_on"] else None
     return {**dict(row), "state": state, "balance": balance, "total": total,
             "late": balance is not None and balance > 0 and row["due_on"] < today}
 
@@ -150,14 +176,28 @@ def selected_periods(db, subscription):
 
 
 def draft_editable(bill, revision):
-    if bill["revision"] != revision or bill["simulated_on"]:
-        raise HTTPException(409, "Le brouillon a changé ou la simulation est déjà ouverte.")
+    if bill["revision"] != revision or bill["simulated_on"] or bill["issued_on"]:
+        raise HTTPException(409, "Le brouillon a changé ou ses montants ont été figés.")
+
+
+def reference_key(reference):
+    return " ".join(unicodedata.normalize("NFKC", reference).casefold().split())
+
+
+def bump_revision(db, bill_id):
+    db.execute("UPDATE billing_drafts SET revision = revision + 1 WHERE id = ?", (bill_id,))
+
+
+def payment_log(db, bill):
+    table = "billing_simulated_receipts" if bill["mode"] == "simulation" else "billing_payments"
+    return db.execute(f"SELECT * FROM {table} WHERE bill_id = ? ORDER BY received_on DESC, id DESC",
+                      (bill["id"],)).fetchall()
 
 
 def simulation_open(bill):
     if bill["mode"] != "simulation" or not bill["simulated_on"]:
         raise HTTPException(409, "Ouvrez un scénario de règlement dans l’espace de simulation.")
-    if bill["source_key"] == WAVE_SAMPLE_KEY:
+    if bill["source_key"] in WAVE_KEYS:
         raise HTTPException(409, "Consignez ce règlement depuis le simulateur Wave.")
 
 
@@ -165,24 +205,25 @@ def routes(store, render, require_csrf):
     router = APIRouter()
 
     @router.get("/facturation")
-    def index(request: Request, mode: str = "draft", product: int = 0, page: int = 1):
+    def index(request: Request, mode: str = "draft", product: int = 0, page: int = 1, status: str = "all"):
         limit, offset = page_args(product, page)
-        if mode not in MODES:
+        if mode not in MODES or status not in {"all", "overdue"}:
             raise HTTPException(400, "Choisissez un espace de facturation.")
         today = date.today().isoformat()
         with store.connect() as db:
             ensure_schema(db)
-            rows = db.execute(BILLS + """
-                WHERE b.mode = ? AND (? = 0 OR b.product_id = ?)
-                ORDER BY b.due_on, b.id DESC LIMIT ? OFFSET ?
-            """, (mode, product, product, limit, offset)).fetchall()
+            rows = db.execute("SELECT * FROM (" + BILLS + " WHERE b.mode = ? AND (? = 0 OR b.product_id = ?)) AS bills" + """
+                WHERE (? = 'all' OR (((subscription_id IS NOT NULL AND issued_on IS NOT NULL) OR simulated_on IS NOT NULL)
+                    AND due_on < ? AND subtotal + tax_amount > paid))
+                ORDER BY due_on, id DESC LIMIT ? OFFSET ?
+            """, (mode, product, product, status, today, limit, offset)).fetchall()
             scenario = db.execute("SELECT 1 FROM products WHERE name = 'Cabinet 360' AND (? = 0 OR id = ?)",
                                   (product, product)).fetchone()
             scenario_available = scenario is not None
         return render(request, "billing_list.html", {
             "mode": mode, "modes": MODES, "states": STATES, "products": store.catalogue(), "product": product,
             "bills": [describe(row, today) for row in rows[:PAGE_SIZE]], "page": page,
-            "more": len(rows) > PAGE_SIZE, "scenario_available": scenario_available,
+            "more": len(rows) > PAGE_SIZE, "scenario_available": scenario_available, "status": status,
         })
 
     @router.post("/contrats/{contract_id}/facturation")
@@ -201,10 +242,13 @@ def routes(store, render, require_csrf):
             ensure_schema(db)
             current = subscription_for(db, subscription_id)
             periods = selected_periods(db, current)
-            bills = db.execute("SELECT id, period_on FROM billing_drafts WHERE subscription_id = ?", (subscription_id,)).fetchall()
+            bills = db.execute("""
+                SELECT b.id, b.period_on, i.reference FROM billing_drafts b
+                LEFT JOIN billing_issued_invoices i ON i.bill_id = b.id WHERE b.subscription_id = ?
+            """, (subscription_id,)).fetchall()
         return render(request, "billing_periods.html", {
             "current": current, "periods": sorted(set(periods) | {row["period_on"] for row in bills}, reverse=True),
-            "by_period": {row["period_on"]: row["id"] for row in bills},
+            "by_period": {row["period_on"]: row for row in bills},
             "cadences": CADENCES,
         })
 
@@ -254,13 +298,12 @@ def routes(store, render, require_csrf):
         with store.connect() as db:
             ensure_schema(db)
             bill = bill_for(db, bill_id)
-            receipts = db.execute("""
-                SELECT * FROM billing_simulated_receipts WHERE bill_id = ? ORDER BY received_on DESC, id DESC
-            """, (bill_id,)).fetchall()
+            receipts = payment_log(db, bill)
         return render(request, "billing_detail.html", {
             "bill": bill, "lines": json.loads(bill["lines"]), "receipts": receipts,
-            "channels": CHANNELS, "states": STATES, "cadences": CADENCES, "today": today,
-            "wave_simulation": bill["source_key"] == WAVE_SAMPLE_KEY,
+            "channels": CHANNELS, "payment_channels": PAYMENT_CHANNELS, "states": STATES, "cadences": CADENCES,
+            "today": today, "wave_simulation": bill["source_key"] in WAVE_KEYS,
+            "wave_overdue": bill["source_key"] == WAVE_OVERDUE_KEY,
         })
 
     @router.post("/facturation/{bill_id}")
@@ -312,7 +355,7 @@ def routes(store, render, require_csrf):
         require_csrf(token)
         received_on = checked_date(received_on)
         reference = checked_text(reference, 150, "Indiquez une référence de règlement.", required=True)
-        ref_key = " ".join(unicodedata.normalize("NFKC", reference).casefold().split())
+        ref_key = reference_key(reference)
         if not ref_key or channel not in CHANNELS:
             raise HTTPException(400, "Vérifiez la référence et le canal de règlement.")
         proof = checked_text(evidence, 800, "Indiquez la référence du justificatif fictif.", required=True)
@@ -339,6 +382,7 @@ def routes(store, render, require_csrf):
                     INSERT INTO billing_simulated_receipts(bill_id, channel, reference, reference_key, amount,
                                                            received_on, evidence) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, (bill_id, channel, reference, ref_key, paid, received_on, proof))
+                bump_revision(db, bill_id)
         return RedirectResponse(f"/facturation/{bill_id}", status_code=303)
 
     @router.post("/facturation/{bill_id}/reglements-simules/{receipt_id}/annuler")
@@ -361,6 +405,7 @@ def routes(store, render, require_csrf):
                 db.execute("""
                     UPDATE billing_simulated_receipts SET reversed_at = CURRENT_TIMESTAMP, reversal_reason = ? WHERE id = ?
                 """, (reason, receipt_id))
+                bump_revision(db, bill_id)
         return RedirectResponse(f"/facturation/{bill_id}", status_code=303)
 
     return router

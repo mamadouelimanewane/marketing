@@ -27,7 +27,10 @@ SCHEMA = (
     )""",
 )
 CONTRACT_SIGNATURE = "contract:record-signature"
-PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open", CONTRACT_SIGNATURE}
+RECEIPT_EXPORT = "billing:receipt-export"
+REMINDER_EXPORT = "billing:reminder-export"
+PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open",
+            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT}
 SETUP = "register"
 TTL = 120
 REQUIRED = UserVerificationRequirement.REQUIRED

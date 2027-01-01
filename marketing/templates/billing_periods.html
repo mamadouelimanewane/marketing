@@ -9,17 +9,18 @@
   </div>
   <div class="inline-links">
     <a class="button-link" href="/abonnements/{{ current.id }}/recurrence">Facturation récurrente</a>
-    <a class="button-link secondary" href="/facturation?product={{ current.product_id }}">Voir les brouillons</a>
+    <a class="button-link secondary" href="/facturation?product={{ current.product_id }}">Voir la facturation du produit</a>
   </div>
 </div>
 <section class="panel">
-  <h2>Périodes et brouillons</h2>
+  <h2>Périodes et factures</h2>
   <ul class="items">
     {% for period in periods %}
     <li class="product-row">
       <strong>{{ period }}</strong>
       {% if period in by_period %}
-        <a href="/facturation/{{ by_period[period] }}">Ouvrir le brouillon</a>
+        {% set invoice = by_period[period] %}
+        <a href="/facturation/{{ invoice.id }}">{{ 'Ouvrir la facture ' ~ invoice.reference if invoice.reference else 'Ouvrir le brouillon' }}</a>
       {% else %}
         <form method="post" action="/abonnements/{{ current.id }}/facturation">
           <input type="hidden" name="token" value="{{ csrf }}">

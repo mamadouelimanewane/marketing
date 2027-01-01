@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-heading record-heading">
   <div><h1>Facturation</h1>
-    <p class="page-intro">{{ 'Échéances et justificatifs fictifs pour tester le suivi des règlements.' if mode == 'simulation' else 'Préparation des montants et des échéances à partir des contrats et abonnements.' }}</p>
+    <p class="page-intro">{{ 'Échéances et justificatifs fictifs pour tester le suivi des règlements.' if mode == 'simulation' else 'Suivez les factures, les règlements et les impayés des abonnements.' }}</p>
   </div>
   {% if mode == 'simulation' %}
     <div class="inline-links">
@@ -35,20 +35,28 @@
       {% endfor %}
     </select>
   </div>
+  <div>
+    <label for="billing-status">Échéances</label>
+    <select name="status" id="billing-status">
+      <option value="all">Toutes</option>
+      <option value="overdue"{% if status == 'overdue' %} selected{% endif %}>Impayés échus</option>
+    </select>
+  </div>
   <button class="secondary">Filtrer</button>
 </form>
 {% if bills %}
 <section class="panel">
   <div class="table-wrap record-table" role="region" aria-label="{{ modes[mode] }}" tabindex="0">
     <table>
-      <thead><tr><th scope="col">Dossier</th><th scope="col">Montant HT</th><th scope="col">Échéance</th><th scope="col">État</th></tr></thead>
+      <thead><tr><th scope="col">Dossier</th><th scope="col">Montant HT</th><th scope="col">Échéance</th><th scope="col">Solde</th><th scope="col">État</th></tr></thead>
       <tbody>
         {% for bill in bills %}
         <tr>
           <td data-label="Dossier"><a href="/facturation/{{ bill.id }}">{{ bill.organization }}</a>
-            <br><span class="muted">{{ bill.product_name }}</span></td>
+            <br><span class="muted">{{ bill.product_name }}{% if bill.invoice_ref %} · {{ bill.invoice_ref }}{% endif %}</span></td>
           <td data-label="Montant HT">{{ '{:,}'.format(bill.subtotal).replace(',', ' ') }} F CFA</td>
           <td data-label="Échéance">{{ bill.due_on }}</td>
+          <td data-label="Solde">{{ '{:,}'.format(bill.balance).replace(',', ' ') ~ ' F CFA' if bill.balance is not none else '—' }}</td>
           <td data-label="État">{{ states[bill.state] }}{% if bill.late %}<br><span class="tag pending">En retard</span>{% endif %}</td>
         </tr>
         {% endfor %}
@@ -57,12 +65,14 @@
   </div>
   {% if page > 1 or more %}
   <nav class="pagination inline-links" aria-label="Pages de facturation">
-    {% if page > 1 %}<a href="?mode={{ mode }}&amp;product={{ product }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
-    {% if more %}<a href="?mode={{ mode }}&amp;product={{ product }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+    {% if page > 1 %}<a href="?mode={{ mode }}&amp;product={{ product }}&amp;status={{ status }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?mode={{ mode }}&amp;product={{ product }}&amp;status={{ status }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
   </nav>
   {% endif %}
 </section>
 {% else %}
-<p class="empty-state">{{ 'Ouvrez le scénario Cabinet 360 pour simuler une échéance et son règlement.' if mode == 'simulation' else 'Préparez un brouillon depuis un contrat signé ou une période d’abonnement.' }}</p>
+<p class="empty-state">{{ 'Aucun impayé échu pour cette sélection.' if status == 'overdue' else
+  'Ouvrez le scénario Cabinet 360 pour simuler une échéance et son règlement.' if mode == 'simulation' else
+  'Préparez un brouillon depuis un contrat signé ou une période d’abonnement.' }}</p>
 {% endif %}
 {% endblock %}

@@ -28,8 +28,10 @@ class CloudGuestTests(unittest.TestCase):
             self.assertIn("Accéder à la démonstration", client.get("/open").text)
             for path in ("/pilotage", "/crm", "/crm/1/whatsapp", "/crm/1/devis", "/contrats", "/abonnements", "/facturation", "/facturation/1", "/recherche",
                          "/contacts", "/integrations", "/integrations/gmail/send", "/mise-en-service", "/justificatifs",
-                         "/contrats/1/justificatifs/1", "/abonnements/1/recurrence", "/paiements/wave-test"):
+                         "/contrats/1/justificatifs/1", "/abonnements/1/recurrence", "/paiements/wave-test",
+                         "/facturation/1/documents/recu?reglement=1", "/facturation/1/documents/relance"):
                 self.assertEqual(client.get(path).status_code, 404)
+            self.assertEqual(client.post("/facturation/1/documents/relance/export").status_code, 404)
             response = client.post("/open", data={"token": "A" * 43})
             self.assertEqual(response.status_code, 404)
             self.assertEqual(client.get("/open", headers={"Host": "other.test"}).status_code, 400)

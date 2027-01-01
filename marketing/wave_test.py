@@ -6,6 +6,7 @@ import json
 import re
 import secrets
 import time
+from typing import Literal
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -14,6 +15,8 @@ from . import billing
 
 
 BASE = "/paiements/wave-test"
+Scenario = Literal["standard", "retard"]
+SCENARIOS = {"standard": billing.WAVE_SAMPLE_KEY, "retard": billing.WAVE_OVERDUE_KEY}
 COMPLETED = "checkout.session.completed"
 FAILED = "checkout.session.payment_failed"
 OUTCOMES = {"success": "Paiement confirmé", "failed": "Paiement refusé",
@@ -83,14 +86,18 @@ def read_signed_event(body, header, secret, now):
     return event
 
 
-def sample_bill(db):
+def scenario_query(scenario):
+    return "?scenario=retard" if scenario == "retard" else ""
+
+
+def sample_bill(db, scenario):
     row = db.execute("SELECT id FROM billing_drafts WHERE source_key = ? AND mode = 'simulation'",
-                     (billing.WAVE_SAMPLE_KEY,)).fetchone()
+                     (SCENARIOS[scenario],)).fetchone()
     return billing.bill_for(db, row["id"]) if row else None
 
 
-def require_sample(db):
-    bill = sample_bill(db)
+def require_sample(db, scenario):
+    bill = sample_bill(db, scenario)
     if not bill or not bill["simulated_on"]:
         raise HTTPException(409, "Ouvrez d’abord le scénario Wave fictif.")
     return bill
@@ -146,17 +153,18 @@ def match_payment(db, event, session, bill):
     """, (bill["id"], transaction, transaction.casefold(), session["amount"], received))
     db.execute("UPDATE wave_test_sessions SET state = 'paid', transaction_id = ? WHERE id = ?",
                (transaction, session["id"]))
+    billing.bump_revision(db, bill["id"])
     return "Règlement rapproché"
 
 
-def reconcile(db, body, header, secret, now):
+def reconcile(db, body, header, secret, now, *, scenario="standard"):
     """Validate a signed event and apply it within the caller's transaction."""
     event = read_signed_event(body, header, secret, now)
     raw = body.decode("utf-8")
     session_key = event["data"].get("id")
     if not isinstance(session_key, str):
         raise HTTPException(400, "La notification ne désigne aucune session Wave.")
-    bill = require_sample(db)
+    bill = require_sample(db, scenario)
     session = session_for(db, bill, session_key)
     previous = db.execute("SELECT payload, outcome FROM wave_test_events WHERE id = ?", (event["id"],)).fetchone()
     if previous:
@@ -187,20 +195,20 @@ def simulated_event(session, outcome):
     return json.dumps(event, separators=(",", ":")).encode("utf-8")
 
 
-def dispatch(db, body):
+def dispatch(db, body, *, scenario="standard"):
     # Only the private simulator emits these notifications. No Wave server or wallet is contacted.
     secret, now = secrets.token_bytes(32), int(time.time())
-    return reconcile(db, body, f"t={now},v1={signature_for(body, secret, now)}", secret, now)
+    return reconcile(db, body, f"t={now},v1={signature_for(body, secret, now)}", secret, now, scenario=scenario)
 
 
 def routes(store, render, require_csrf):
     router = APIRouter(prefix=BASE)
 
     @router.get("")
-    def page(request: Request):
+    def page(request: Request, scenario: Scenario = "standard"):
         with store.connect() as db:
             ensure_schema(db)
-            bill = sample_bill(db)
+            bill = sample_bill(db, scenario)
             if bill:
                 sessions = db.execute("""
                     SELECT * FROM wave_test_sessions WHERE bill_id = ? ORDER BY created_at DESC, id LIMIT 30
@@ -213,37 +221,42 @@ def routes(store, render, require_csrf):
             else:
                 sessions, events = [], []
         return render(request, "wave_test.html", {"bill": bill, "sessions": sessions,
-                      "events": events, "outcomes": OUTCOMES, "states": SESSION_STATES, "base": BASE})
+                      "events": events, "outcomes": OUTCOMES, "states": SESSION_STATES, "base": BASE,
+                      "scenario": scenario, "query": scenario_query(scenario)})
 
     @router.post("")
-    def start(token: str = Form()):
+    def start(token: str = Form(), scenario: Scenario = "standard"):
         require_csrf(token)
         with store.connect() as db:
             ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")
-            if not sample_bill(db):
+            if not sample_bill(db, scenario):
                 product = db.execute("SELECT id FROM products WHERE name = 'Cabinet 360'").fetchone()
                 if not product:
                     raise HTTPException(404, "Cabinet 360 n’est pas dans le portefeuille.")
                 today = date.today()
+                period = today if scenario == "standard" else today - timedelta(days=15)
+                organization = "Cabinet fictif du Baobab · Wave"
+                if scenario == "retard":
+                    organization += " · Facture échue"
                 lines = [{"label": "Abonnement mensuel · essai Wave", "cadence": "month", "quantity": 1, "unit_price": 60000}]
                 db.execute("""
                     INSERT INTO billing_drafts(product_id, mode, source_key, organization, product_name, currency, cadence,
                         period_on, lines, subtotal, planned_on, due_on, tax_amount, tax_basis, note, simulated_on)
-                    VALUES (?, 'simulation', ?, 'Cabinet fictif du Baobab · Wave', 'Cabinet 360', 'XOF', 'month',
+                    VALUES (?, 'simulation', ?, ?, 'Cabinet 360', 'XOF', 'month',
                         ?, ?, 60000, ?, ?, 0, 'Hypothèse du scénario', 'Simulation Wave hors ligne', CURRENT_TIMESTAMP)
-                """, (product["id"], billing.WAVE_SAMPLE_KEY, today.isoformat(), json.dumps(lines, ensure_ascii=False),
-                      today.isoformat(), (today + timedelta(days=14)).isoformat()))
-        return RedirectResponse(BASE, status_code=303)
+                """, (product["id"], SCENARIOS[scenario], organization, period.isoformat(), json.dumps(lines, ensure_ascii=False),
+                      period.isoformat(), (period + timedelta(days=14)).isoformat()))
+        return RedirectResponse(BASE + scenario_query(scenario), status_code=303)
 
     @router.post("/sessions")
-    def create_session(token: str = Form(), amount: str = Form()):
+    def create_session(token: str = Form(), amount: str = Form(), scenario: Scenario = "standard"):
         require_csrf(token)
         amount = billing.money(amount, positive=True)
         with store.connect() as db:
             ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")
-            bill = require_sample(db)
+            bill = require_sample(db, scenario)
             if amount > bill["balance"]:
                 raise HTTPException(409, "Le montant dépasse le reste dû fictif.")
             open_session = db.execute("SELECT amount FROM wave_test_sessions WHERE bill_id = ? AND state = 'open'",
@@ -253,47 +266,47 @@ def routes(store, render, require_csrf):
             if not open_session:
                 db.execute("INSERT INTO wave_test_sessions(id, bill_id, client_reference, amount, currency) VALUES (?, ?, ?, ?, 'XOF')",
                            ("cos-test-" + secrets.token_hex(8), bill["id"], f"torodo-test-{bill['id']}-{secrets.token_hex(8)}", amount))
-        return RedirectResponse(BASE, status_code=303)
+        return RedirectResponse(BASE + scenario_query(scenario), status_code=303)
 
     @router.post("/sessions/{session_id}/notification")
-    def notify(session_id: str, token: str = Form(), outcome: str = Form()):
+    def notify(session_id: str, token: str = Form(), outcome: str = Form(), scenario: Scenario = "standard"):
         require_csrf(token)
         if outcome not in OUTCOMES:
             raise HTTPException(400, "Choisissez un événement Wave fictif.")
         with store.connect() as db:
             ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")
-            session = session_for(db, require_sample(db), session_id)
+            session = session_for(db, require_sample(db, scenario), session_id)
             if session["state"] != "open":
                 raise HTTPException(409, "La session fictive est déjà traitée.")
-            dispatch(db, simulated_event(session, outcome))
-        return RedirectResponse(BASE, status_code=303)
+            dispatch(db, simulated_event(session, outcome), scenario=scenario)
+        return RedirectResponse(BASE + scenario_query(scenario), status_code=303)
 
     @router.post("/sessions/{session_id}/annuler")
-    def cancel(session_id: str, token: str = Form()):
+    def cancel(session_id: str, token: str = Form(), scenario: Scenario = "standard"):
         require_csrf(token)
         with store.connect() as db:
             ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")
-            session = session_for(db, require_sample(db), session_id)
+            session = session_for(db, require_sample(db, scenario), session_id)
             if session["state"] == "open":
                 db.execute("UPDATE wave_test_sessions SET state = 'closed' WHERE id = ?", (session_id,))
-        return RedirectResponse(BASE, status_code=303)
+        return RedirectResponse(BASE + scenario_query(scenario), status_code=303)
 
     @router.post("/evenements/{event_id}/rejouer")
-    def replay(event_id: str, token: str = Form()):
+    def replay(event_id: str, token: str = Form(), scenario: Scenario = "standard"):
         require_csrf(token)
         with store.connect() as db:
             ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")
-            bill = require_sample(db)
+            bill = require_sample(db, scenario)
             result = db.execute("""
                 SELECT e.payload FROM wave_test_events e JOIN wave_test_sessions s ON s.id = e.session_id
                 WHERE e.id = ? AND s.bill_id = ?
             """, (event_id, bill["id"])).fetchone()
             if not result:
                 raise HTTPException(404, "Notification Wave fictive introuvable.")
-            dispatch(db, result["payload"].encode("utf-8"))
-        return RedirectResponse(BASE, status_code=303)
+            dispatch(db, result["payload"].encode("utf-8"), scenario=scenario)
+        return RedirectResponse(BASE + scenario_query(scenario), status_code=303)
 
     return router
