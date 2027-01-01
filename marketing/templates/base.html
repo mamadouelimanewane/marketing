@@ -13,13 +13,15 @@
 {% set path = request.url.path %}
 {% set parts = path.split('/') %}
 {% set area = '/facturation' if 'facturation' in parts
+  else '/mise-en-service' if 'mise-en-service' in parts
+  else '/justificatifs' if 'justificatifs' in parts
   else '/campaigns' if path.startswith('/crm/') and ('outreach' in parts or 'whatsapp' in parts)
   else '/demos' if path.startswith('/crm/') and 'demos' in parts
   else '/offres' if path.startswith('/crm/') and ('offre' in parts or 'devis' in parts)
   else '/' if parts[1] in ('', 'products') else '/' ~ parts[1] %}
 {% set groups = [
   ('Suivi commercial', [('/pilotage', 'Tableau de bord', 'grid'), ('/assistant', 'Assistant et agenda', 'flag'), ('/agents', 'Agents', 'target'), ('/entreprises', 'Base entreprises', 'building'), ('/crm', 'Pipeline', 'columns'), ('/campaigns', 'Brouillons', 'mail'), ('/offres', 'Offres', 'book')]),
-  ('Cycle client', [('/contrats', 'Contrats', 'book'), ('/abonnements', 'Abonnements', 'columns'), ('/facturation', 'Facturation', 'book')]),
+  ('Cycle client', [('/contrats', 'Contrats', 'book'), ('/abonnements', 'Abonnements', 'columns'), ('/mise-en-service', 'Mise en service', 'flag'), ('/justificatifs', 'Justificatifs', 'lock'), ('/facturation', 'Facturation', 'book')]),
   ('Ressources', [('/prospects', 'Prospects', 'target'), ('/contacts', 'Contacts', 'contact'), ('/demos', 'Démonstrations', 'screen'), ('/sources', 'Sources et annuaires', 'book')]),
   ('Produits', [('/', 'Portefeuille', 'box'), ('/profiles', 'Profils clients', 'profile'), ('/launches', 'Lancements', 'flag')])
 ] %}

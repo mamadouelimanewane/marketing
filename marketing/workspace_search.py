@@ -23,13 +23,15 @@ FEATURES = (
     ("Préparer un devis", "/offres", "Offres chiffrées et versions figées.", "prix tarif devis offre commercial"),
     ("Suivre les contrats", "/contrats", "Conditions, signatures consignées et justificatifs.", "contrat signature accord"),
     ("Suivre les abonnements", "/abonnements", "Mises en service, renouvellements et résiliations.", "abonnement recurrent renouvellement resiliation retention echeance"),
+    ("Suivre la mise en service", "/mise-en-service", "Checklists, référents, dates cibles et blocages.", "onboarding configuration activation formation recette deploiement"),
+    ("Ouvrir le coffre de justificatifs", "/justificatifs", "Pièces privées des contrats et abonnements.", "coffre fichier piece document preuve pdf signature"),
     ("Préparer une facture", "/facturation", "Brouillons issus des contrats et des abonnements.", "finance facture facturation echeance montant taxe tva"),
     ("Simuler un règlement", "/facturation?mode=simulation", "Rapprochement fictif, paiements partiels et solde.", "simulation paiement encaissement rapprochement baobab"),
     ("Vérifier le visa d’envoi", "/visa", "Clé d’accès du propriétaire et confirmation.", "visa approbation cle passkey autorisation verrou"),
     ("Vérifier les connexions", "/integrations", "Connexions Gmail, WhatsApp et activité des agents.", "canal messagerie google oauth whatsapp meta"),
 )
 SCOPED_FEATURES = {"/agents", "/entreprises", "/offres", "/crm", "/campaigns", "/demos",
-                   "/assistant", "/profiles", "/contrats", "/abonnements", "/facturation"}
+                   "/assistant", "/profiles", "/contrats", "/abonnements", "/facturation", "/mise-en-service", "/justificatifs"}
 STOP_WORDS = {"a", "au", "aux", "comment", "d", "de", "des", "du", "en", "et", "faire", "je",
               "l", "la", "le", "les", "mon", "ou", "pour", "sur", "un", "une", "veux"}
 PREVIEW = 4

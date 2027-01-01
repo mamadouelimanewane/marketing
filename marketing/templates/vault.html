@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Coffre de justificatifs · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="{{ back }}">← {{ 'Abonnement' if subscription else 'Contrat' }}</a>
+<div class="page-heading record-heading">
+  <div><h1>Coffre de justificatifs</h1>
+    <p class="page-intro">{{ contract.organization }} · {{ 'Abonnement' if subscription else contract.title }}</p>
+  </div>
+  {% if subscription %}<a class="button-link secondary" href="/contrats/{{ contract.id }}/justificatifs">Coffre du contrat</a>{% endif %}
+</div>
+<nav class="filter-tabs" aria-label="État des justificatifs">
+  <a href="{{ root }}"{% if not archived %} aria-current="page"{% endif %}>Pièces actives</a>
+  <a href="{{ root }}?archived=1"{% if archived %} aria-current="page"{% endif %}>Archives</a>
+</nav>
+<div class="stack results">
+  <section class="panel">
+    <h2>{{ 'Pièces archivées' if archived else 'Pièces du dossier' }}</h2>
+    {% if not ready %}<p class="alert">La clé du coffre privé reste à configurer pour déposer ou ouvrir des pièces.</p>{% endif %}
+    {% if documents %}
+    <ul class="items">
+      {% for doc in documents %}
+      <li>
+        <div class="product-row">
+          <div>
+            {% if ready %}<a class="item-title" href="{{ root }}/{{ doc.id }}">{{ doc.title }}</a>{% else %}<strong>{{ doc.title }}</strong>{% endif %}
+            <div class="muted">{{ categories[doc.category] }} · {{ doc.filename }} · {{ (doc.size_bytes / 1024)|round(1) }} Kio</div>
+            <div class="muted">Déposée le {{ doc.created_at[:10] }} · {{ 'Abonnement mensuel' if doc.cadence == 'month' else 'Abonnement annuel' if doc.cadence == 'year' else 'Contrat' }}</div>
+          </div>
+          {% if doc.subscription_id == subscription %}
+            {% if archived %}
+            <form method="post" action="{{ root }}/{{ doc.id }}/etat">
+              <input type="hidden" name="token" value="{{ csrf }}">
+              <input type="hidden" name="action" value="restore">
+              <button class="secondary">Rétablir la pièce</button>
+            </form>
+            {% else %}
+            <details class="choice-disclosure">
+              <summary>Archiver la pièce</summary>
+              <form method="post" action="{{ root }}/{{ doc.id }}/etat">
+                <input type="hidden" name="token" value="{{ csrf }}">
+                <input type="hidden" name="action" value="archive">
+                <label for="archive-{{ doc.id }}">Motif</label>
+                <input id="archive-{{ doc.id }}" name="reason" maxlength="600" required>
+                <button class="secondary">Consigner l’archivage</button>
+              </form>
+            </details>
+            {% endif %}
+          {% elif doc.subscription_id %}
+            <a href="/abonnements/{{ doc.subscription_id }}/justificatifs{% if archived %}?archived=1{% endif %}">Gérer depuis l’abonnement</a>
+          {% else %}
+            <a href="/contrats/{{ contract.id }}/justificatifs{% if archived %}?archived=1{% endif %}">Gérer depuis le contrat</a>
+          {% endif %}
+        </div>
+        {% if doc.archived_at %}<p class="muted">Archivée le {{ doc.archived_at[:10] }} · {{ doc.archive_note }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">{{ 'Aucune pièce archivée.' if archived else 'Aucun justificatif dans ce dossier.' }}</p>{% endif %}
+    {% if page > 1 or more %}
+    <nav class="pagination inline-links" aria-label="Pages de justificatifs">
+      {% if page > 1 %}<a href="?archived={{ '1' if archived else '0' }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+      {% if more %}<a href="?archived={{ '1' if archived else '0' }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% if not archived and ready %}
+  <section class="panel">
+    <h2>Déposer une pièce</h2>
+    <form method="post" enctype="multipart/form-data" action="{{ root }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="vault-title">Titre de la pièce</label><input id="vault-title" name="title" maxlength="160" required>
+      <label for="vault-category">Catégorie</label><select id="vault-category" name="category" required>
+        {% for key, label in categories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+      <label for="vault-file">Fichier</label>
+      <input id="vault-file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required aria-describedby="vault-form-help">
+      <p class="help" id="vault-form-help">PDF, PNG ou JPEG, 1 Mio maximum. La pièce est chiffrée à son dépôt.</p>
+      <button>Déposer dans le coffre</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -106,6 +106,12 @@ Dans **Versions du devis**, figez le brouillon de l’offre à relire. Chaque ve
 
 Le contrat signé ouvre un suivi d’abonnement par périodicité récurrente. Le suivi propose la mise en service, la suspension, la reprise, le renouvellement et la résiliation, avec historique. Les échéances mensuelles et annuelles gardent le jour anniversaire dans la limite des jours du mois. La page **Abonnements** permet de filtrer par produit et état. Les opérations de ce parcours sont internes.
 
+## Suivre la mise en service et garder les justificatifs
+
+Depuis un abonnement, **Mise en service** ouvre une checklist avec référent, date cible et suivi des blocages. Le contrat et l’abonnement donnent accès aux pièces du dossier. Les pièces du contrat sont consultables depuis ses abonnements. Un dépôt propre à un abonnement reste visible dans cet abonnement et son contrat parent. Le coffre prend en charge PDF, PNG et JPEG dans la limite de 1 Mio.
+
+Configurez `MARKETING_VAULT_KEY` avec une valeur aléatoire de 32 octets encodée en 64 chiffres hexadécimaux. En production, utilisez une variable secrète du projet d’administration et conservez une sauvegarde protégée de la clé. Les sauvegardes de la base et la clé doivent pouvoir être restaurées ensemble. Les fichiers sont chiffrés avant stockage et téléchargés via le CRM privé.
+
 ## Préparer une facture et tester les règlements
 
 Un contrat signé permet de préparer les lignes ponctuelles. Une période d’abonnement ouvre son propre brouillon, à partir de la prise d’effet ou d’un renouvellement consigné. Les montants reprennent le devis figé et la taxe reste à documenter dans le brouillon.

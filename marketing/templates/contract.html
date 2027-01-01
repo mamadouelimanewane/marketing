@@ -10,6 +10,7 @@
   </div>
   <div class="inline-links">
     <a class="button-link secondary" href="/crm/{{ contract.opportunity_id }}/devis/{{ contract.quote_version_id }}">Devis v{{ version.number }}</a>
+    <a class="button-link secondary" href="/contrats/{{ contract.id }}/justificatifs">Coffre de justificatifs</a>
     {% if contract.signature_on and 'once' in totals %}
     <form method="post" action="/contrats/{{ contract.id }}/facturation">
       <input type="hidden" name="token" value="{{ csrf }}">

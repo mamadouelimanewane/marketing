@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Coffre de justificatifs · Torodo{% endblock %}
+{% block content %}
+<div class="page-heading record-heading">
+  <div><h1>Coffre de justificatifs</h1><p class="page-intro">Pièces des contrats et abonnements, accessibles dans l’espace privé.</p></div>
+  <a class="button-link secondary" href="/contrats?product={{ product }}">Voir les contrats</a>
+</div>
+{% if ready %}<p class="status-banner">Le coffre est prêt à recevoir des pièces.</p>
+{% else %}<p class="alert">La clé du coffre privé reste à configurer.</p>{% endif %}
+<form class="panel filters" method="get">
+  <div><label for="vault-product">Produit</label><select id="vault-product" name="product">
+  <option value="0">Tous les produits</option>
+  {% for item in products %}<option value="{{ item.id }}"{% if product == item.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select></div>
+  <button class="secondary">Filtrer</button>
+</form>
+{% if records %}
+<section class="panel results">
+  <h2>Dossiers</h2>
+  <ul class="items">
+    {% for record in records %}
+    <li class="product-row">
+      <div><a class="item-title" href="/contrats/{{ record.id }}/justificatifs">{{ record.organization }}</a>
+        <div class="muted">{{ record.product_name }} · {{ record.title }}</div></div>
+      <span class="tag">{{ record.pieces - record.archived }} pièce{{ 's' if record.pieces - record.archived != 1 }}{% if record.archived %} · {{ record.archived }} archivée{{ 's' if record.archived != 1 }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if page > 1 or more %}
+  <nav class="pagination inline-links" aria-label="Pages du coffre">
+    {% if page > 1 %}<a href="?product={{ product }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?product={{ product }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% else %}<p class="empty-state results">Ouvrez un contrat ou un abonnement pour déposer une pièce.</p>{% endif %}
+{% endblock %}

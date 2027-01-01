@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Mise en service · {{ current.organization }} · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/mise-en-service?product={{ current.product_id }}">← Mises en service du produit</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>Mise en service · {{ current.organization }}</h1>
+    <p class="page-intro">{{ current.product_name }} · {{ label }} · Abonnement {{ subscription_states[current.status]|lower }}</p>
+  </div>
+  <div class="inline-links">
+    <a class="button-link secondary" href="/abonnements/{{ current.id }}">Abonnement</a>
+    <a class="button-link secondary" href="/abonnements/{{ current.id }}/justificatifs">Justificatifs</a>
+  </div>
+</div>
+{% if plan %}
+<div class="stack">
+  <section class="panel">
+    <h2>Plan de mise en service</h2>
+    <dl>
+      <dt>Date cible</dt><dd>{{ plan.target_on }}{% if plan.target_on < today and completed < steps|length and current.status != 'cancelled' %} · En retard{% endif %}</dd>
+      <dt>Référent</dt><dd>{{ plan.owner or 'À désigner' }}</dd>
+    </dl>
+    {% if plan.note %}<p class="draft-body">{{ plan.note }}</p>{% endif %}
+    {% if current.status != 'cancelled' %}
+    <details class="choice-disclosure">
+      <summary>Modifier le plan</summary>
+      <form method="post" action="/abonnements/{{ current.id }}/mise-en-service/plan">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <input type="hidden" name="revision" value="{{ plan.revision }}">
+        <div class="form-grid">
+          <div><label for="onboarding-owner">Référent</label><input id="onboarding-owner" name="owner" maxlength="120" value="{{ plan.owner }}"></div>
+          <div><label for="onboarding-date">Date cible</label><input id="onboarding-date" name="target_on" type="date" value="{{ plan.target_on }}"{% if current.ends_on %} max="{{ current.ends_on }}"{% endif %} required></div>
+        </div>
+        <label for="onboarding-note">Note de préparation</label>
+        <textarea id="onboarding-note" name="note" maxlength="1500" rows="3">{{ plan.note }}</textarea>
+        <button>Enregistrer le plan</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Checklist de mise en service</h2>
+    <p><label for="onboarding-progress">{{ completed }} étape{{ 's' if completed > 1 }} terminée{{ 's' if completed > 1 }} sur {{ steps|length }}</label>
+      {% if blocked %} · {{ blocked }} blocage{{ 's' if blocked != 1 }}{% endif %}</p>
+    <progress id="onboarding-progress" max="{{ steps|length }}" value="{{ completed }}"></progress>
+    <ul class="items">
+      {% for step in steps %}
+      <li id="etape-{{ step.position }}">
+        <div class="product-row">
+          <strong>{{ step.title }}</strong>
+          <span class="tag{% if step.state == 'blocked' %} pending{% endif %}">{{ states[step.state] }}</span>
+        </div>
+        {% if step.note %}<p class="draft-body">{{ step.note }}</p>{% endif %}
+        {% if current.status != 'cancelled' %}
+        <details class="choice-disclosure">
+          <summary>Mettre cette étape à jour</summary>
+          <form method="post" action="/abonnements/{{ current.id }}/mise-en-service/{{ step.position }}">
+            <input type="hidden" name="token" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ plan.revision }}">
+            <label for="step-state-{{ step.position }}">État de l’étape</label>
+            <select id="step-state-{{ step.position }}" name="state">
+              {% for key, status in states.items() %}<option value="{{ key }}"{% if step.state == key %} selected{% endif %}>{{ status }}</option>{% endfor %}
+            </select>
+            <label for="step-note-{{ step.position }}">Note ou blocage</label>
+            <textarea id="step-note-{{ step.position }}" name="note" maxlength="800" rows="2">{{ step.note }}</textarea>
+            <button class="secondary">Enregistrer l’étape</button>
+          </form>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if completed == steps|length and current.status == 'planned' %}
+    <p class="results"><a class="button-link" href="/abonnements/{{ current.id }}#subscription-action">Ouvrir le suivi de l’abonnement</a></p>
+    {% endif %}
+  </section>
+</div>
+{% elif current.status != 'cancelled' %}
+<section class="panel">
+  <h2>Préparer la checklist</h2>
+  <p>Créez les étapes de mise en service pour cet abonnement.</p>
+  <form method="post" action="/abonnements/{{ current.id }}/mise-en-service">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <button>Préparer la mise en service</button>
+  </form>
+</section>
+{% else %}
+<p class="empty-state">Aucune checklist consignée pour cet abonnement résilié.</p>
+{% endif %}
+{% endblock %}

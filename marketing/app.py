@@ -20,6 +20,7 @@ from .companies import routes as company_routes
 from .demo_routes import routes as demo_routes
 from .directory import routes as directory_routes
 from .integrations import routes as integration_routes
+from .onboarding import routes as onboarding_routes
 from .outreach_routes import routes as outreach_routes
 from .owner_visa import routes as owner_visa_routes
 from .prospect_routes import routes as prospect_routes
@@ -29,6 +30,7 @@ from .scanner import scan, ScanError
 from .source_files import routes as source_file_routes
 from .storage import Storage
 from .strategy import routes as strategy_routes
+from .vault import routes as vault_routes
 from .whatsapp_routes import routes as whatsapp_routes
 from .workspace_search import routes as workspace_search_routes
 
@@ -76,6 +78,8 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(crm_routes(store, render, require_csrf))
     app.include_router(quote_routes(store, render, require_csrf))
     app.include_router(sales_cycle_routes(store, render, require_csrf))
+    app.include_router(onboarding_routes(store, render, require_csrf))
+    app.include_router(vault_routes(store, render, require_csrf))
     app.include_router(billing_routes(store, render, require_csrf))
     app.include_router(agenda_routes(store, render, require_csrf))
     app.include_router(agent_routes(store, render, require_csrf))

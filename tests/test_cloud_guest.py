@@ -27,7 +27,8 @@ class CloudGuestTests(unittest.TestCase):
         with TestClient(guest, base_url="https://guest.test") as client:
             self.assertIn("Accéder à la démonstration", client.get("/open").text)
             for path in ("/pilotage", "/crm", "/crm/1/whatsapp", "/crm/1/devis", "/contrats", "/abonnements", "/facturation", "/facturation/1", "/recherche",
-                         "/contacts", "/integrations", "/integrations/gmail/send"):
+                         "/contacts", "/integrations", "/integrations/gmail/send", "/mise-en-service", "/justificatifs",
+                         "/contrats/1/justificatifs/1"):
                 self.assertEqual(client.get(path).status_code, 404)
             response = client.post("/open", data={"token": "A" * 43})
             self.assertEqual(response.status_code, 404)

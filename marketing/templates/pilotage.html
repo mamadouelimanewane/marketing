@@ -81,12 +81,12 @@
 </div>
 
 <section class="panel results">
-  <div class="card-heading"><h2>Abonnements à suivre</h2><a href="/abonnements?product={{ selected_product }}">Tous les abonnements</a></div>
+  <div class="card-heading"><h2>Abonnements à suivre</h2><a href="/mise-en-service?product={{ selected_product }}">Dossiers de mise en service</a></div>
   {% if subscription_alerts %}
   <ul class="items">
     {% for row in subscription_alerts %}
     <li class="product-row">
-      <div><a class="item-title" href="/abonnements/{{ row.id }}">{{ row.organization }}</a>
+      <div><a class="item-title" href="/abonnements/{{ row.id }}{% if row.status == 'planned' %}/mise-en-service{% endif %}">{{ row.organization }}</a>
         <div class="muted">{{ row.product_name }} · <time datetime="{{ row.attention_on }}">{{ row.attention_on }}</time></div>
       </div>
       <span class="tag pending">{{ row.alert }}</span>
@@ -101,7 +101,8 @@
   <nav class="workspace-shortcuts" aria-label="Accès directs au cycle client">
     {% for label, path, icon in [
       ('Préparer un devis', '/offres', 'book'), ('Suivre les contrats', '/contrats', 'profile'),
-      ('Suivre les abonnements', '/abonnements', 'columns'), ('Préparer la facturation', '/facturation', 'book')
+      ('Suivre les abonnements', '/abonnements', 'columns'), ('Préparer la facturation', '/facturation', 'book'),
+      ('Suivre la mise en service', '/mise-en-service', 'flag'), ('Ouvrir le coffre', '/justificatifs', 'lock')
     ] %}
       <a href="{{ path }}?product={{ selected_product }}"><span class="ui-icon icon-{{ icon }}" aria-hidden="true"></span>{{ label }}</a>
     {% endfor %}
