@@ -19,6 +19,8 @@
   {% elif mode == 'draft' %}
     <div class="inline-links">
       <a class="button-link" href="/facturation/encaissements?product={{ product }}">Encaissements et export</a>
+      <a class="button-link secondary" href="/facturation/journal?product={{ product }}">Journal comptable</a>
+      <a class="button-link secondary" href="/facturation/rapprochement">Rapprochement bancaire</a>
       <a class="button-link secondary" href="/contrats?product={{ product }}">Ouvrir les contrats</a>
     </div>
   {% endif %}

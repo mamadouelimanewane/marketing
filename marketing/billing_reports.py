@@ -16,7 +16,7 @@ from .billing_followup import xof
 
 
 BASE = "/facturation/encaissements"
-Mode = Literal["real", "wave"]
+Mode = Literal["real", "wave", "bank"]
 INVOICE_KEYS = ("environnement", "id_facture", "numero_facture", "client", "produit", "devise")
 BALANCE_COLUMNS = ("total_ttc", "regle_a_date", "reste_du_a_date")
 
@@ -37,12 +37,17 @@ class Scope:
         return self.mode == "wave"
 
     @property
+    def simulated(self):
+        return self.mode != "real"
+
+    @property
     def environment(self):
-        return "SIMULATION_WAVE" if self.wave else "REEL"
+        return {"real": "REEL", "wave": "SIMULATION_WAVE", "bank": "SIMULATION_BANQUE"}[self.mode]
 
     @property
     def filename(self):
-        prefix = "torodo-simulation-wave" if self.wave else "torodo-comptabilite"
+        prefix = {"real": "torodo-comptabilite", "wave": "torodo-simulation-wave",
+                  "bank": "torodo-simulation-banque"}[self.mode]
         product = f"produit-{self.product}" if self.product else "tous-produits"
         return f"{prefix}-{product}-{self.start}-{self.end}.zip"
 
@@ -50,13 +55,15 @@ class Scope:
 def rows_for(db, scope):
     if scope.product and not db.execute("SELECT 1 FROM products WHERE id = ?", (scope.product,)).fetchone():
         raise HTTPException(404, "Produit introuvable.")
-    if scope.wave:
+    if scope.simulated:
         invoice = "'SIMULATION-' || b.id AS reference, b.planned_on AS issued_on"
         ledger = "billing_simulated_receipts"
         join = ""
-        condition = """b.mode = 'simulation' AND b.simulated_on IS NOT NULL
-            AND b.source_key IN (?, ?) AND b.planned_on <= ?"""
-        parameters = (billing.WAVE_SAMPLE_KEY, billing.WAVE_OVERDUE_KEY, scope.end.isoformat())
+        keys = (billing.WAVE_SAMPLE_KEY, billing.WAVE_OVERDUE_KEY) if scope.wave else (billing.BANK_SAMPLE_KEY,)
+        marks = ", ".join("?" for _ in keys)
+        condition = f"""b.mode = 'simulation' AND b.simulated_on IS NOT NULL
+            AND b.source_key IN ({marks}) AND b.planned_on <= ?"""
+        parameters = (*keys, scope.end.isoformat())
     else:
         invoice = "i.reference, i.issued_on"
         ledger = "billing_payments"
@@ -178,6 +185,11 @@ def snapshot_for(scope, contents):
     return hashlib.sha256(scope.filename.encode("ascii") + b"\0" + contents).hexdigest()
 
 
+def report_scope(mode, product, start, end):
+    end = end or date.today()
+    return Scope(mode, product, start or date.fromordinal(max(1, end.toordinal() - 29)), end)
+
+
 def routes(store, render, require_csrf):
     router = APIRouter(prefix=BASE)
 
@@ -191,8 +203,7 @@ def routes(store, render, require_csrf):
     @router.get("")
     def dashboard(request: Request, mode: Mode = "real", product: int = 0,
                   start: date | None = None, end: date | None = None):
-        end = end or date.today()
-        scope = Scope(mode, product, start or date.fromordinal(max(1, end.toordinal() - 29)), end)
+        scope = report_scope(mode, product, start, end)
         report, _, snapshot = load(scope)
         return render(request, "billing_report.html", {
             "base": BASE, "scope": scope, "report": report, "snapshot": snapshot, "products": store.catalogue(),

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Rapprochement bancaire · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/facturation">← Facturation</a>
+<div class="page-heading record-heading">
+  <div><h1>Rapprochement bancaire</h1><p class="page-intro">Comparez les crédits d’un relevé aux virements déjà consignés.</p></div>
+  <a class="button-link secondary" href="/facturation/journal?mode={{ mode }}">Ouvrir le journal comptable</a>
+</div>
+<nav class="filter-tabs" aria-label="Espaces de rapprochement">
+  <a href="{{ base }}" {% if mode == 'real' %}aria-current="page"{% endif %}>Relevés réels</a>
+  <a href="{{ base }}?mode=bank" {% if mode == 'bank' %}aria-current="page"{% endif %}>Simulation bancaire</a>
+</nav>
+{% if mode == 'bank' %}<p class="status-banner">Simulation bancaire · Utilisez uniquement des données fictives.</p>{% endif %}
+{% if batch %}
+<p class="status-banner" role="status">{{ batch.filename }} · {% if already_imported %}Relevé déjà importé. Aucun nouveau mouvement.{% else %}{{ batch.added }} ajouté(s), {{ batch.row_count - batch.added }} doublon(s).{% endif %}</p>
+{% endif %}
+<div class="stack">
+  <section class="panel">
+    <h2>Importer un relevé CSV</h2>
+    <form method="post" action="{{ base }}/importer" enctype="multipart/form-data" class="filters">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <div><label for="bank-label">Libellé du compte</label>
+        <input id="bank-label" name="account" list="bank-accounts" maxlength="100" placeholder="Ex. Compte exploitation" required
+          {% for account in accounts %}{% if selected == account.id %}value="{{ account.label }}"{% endif %}{% endfor %}>
+        <datalist id="bank-accounts">{% for account in accounts %}<option value="{{ account.label }}">{% endfor %}</datalist>
+      </div>
+      <div><label for="bank-file">Relevé en XOF</label><input id="bank-file" name="file" type="file" accept=".csv,text/csv" required></div>
+      <button>Importer le relevé</button>
+    </form>
+    <details class="choice-disclosure">
+      <summary>Colonnes attendues et exemple</summary>
+      <p>CSV UTF‑8, jusqu’à 500 mouvements. Gardez le même libellé de compte et les identifiants d’origine entre deux imports. Utilisez un montant positif pour un crédit et négatif pour un débit, ou les colonnes <code>debit</code> et <code>credit</code> à la place de <code>montant</code>. La référence de virement est facultative.</p>
+      <pre class="draft-body">identifiant;date;libelle;montant;devise;reference
+FICTIF-001;2026-12-15;Virement Cabinet;25000;XOF;VIR-FICTIF-01
+FICTIF-002;2026-12-16;Frais bancaires;-1500;XOF;</pre>
+    </details>
+    {% if mode == 'bank' %}
+    <form method="post" action="{{ base }}/simulation">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button class="secondary">Charger le relevé fictif Cabinet 360</button>
+    </form>
+    {% endif %}
+  </section>
+  {% if accounts %}
+  <section class="panel">
+    <h2>Mouvements du compte</h2>
+    <p>{{ summary.total }} mouvement(s) · {{ summary.matched }} rapproché(s) · {{ summary.total - summary.matched }} à vérifier</p>
+    <form method="get" action="{{ base }}" class="filters">
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <div><label for="bank-account-filter">Compte</label><select name="compte" id="bank-account-filter">
+        {% for account in accounts %}<option value="{{ account.id }}"{% if selected == account.id %} selected{% endif %}>{{ account.label }}</option>{% endfor %}
+      </select></div>
+      <div><label for="bank-status">État</label><select id="bank-status" name="statut">
+        {% for value, label in [('open', 'À vérifier'), ('matched', 'Rapprochés'), ('all', 'Tous')] %}
+        <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select></div>
+      <button class="secondary">Filtrer</button>
+    </form>
+    {% if movements %}
+    <div class="table-wrap record-table" role="region" aria-label="Mouvements bancaires" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Date</th><th scope="col">Mouvement</th><th scope="col">Montant</th><th scope="col">État</th></tr></thead>
+        <tbody>
+          {% for movement in movements %}
+          <tr><td data-label="Date">{{ movement.booked_on }}</td>
+              <td data-label="Mouvement"><a href="{{ base }}/mouvements/{{ movement.id }}">{{ movement.label }}</a><br>{{ movement.external_id }}</td>
+              <td data-label="Montant">{{ xof(movement.amount) }}</td>
+              <td data-label="État">{% if movement.payment_reversed_at %}Règlement corrigé{% elif movement.match_id %}Rapproché{% elif movement.amount < 0 %}Débit à examiner{% else %}À rapprocher{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p>Aucun mouvement pour ce filtre.</p>{% endif %}
+    {% if page > 1 or more %}
+    {% set query = 'mode=' ~ mode ~ '&compte=' ~ selected ~ '&statut=' ~ status %}
+    <nav class="pagination inline-links" aria-label="Pages des mouvements">
+      {% if page > 1 %}<a href="?{{ query }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+      {% if more %}<a href="?{{ query }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% if imports %}
+  <section class="panel">
+    <h2>Derniers imports</h2>
+    <ul class="items">{% for item in imports %}
+      <li><strong>{{ item.filename }}</strong><br><span class="muted">{{ item.imported_at[:10] }} · {{ item.added }} ajouté(s) · {{ item.row_count - item.added }} doublon(s)</span></li>
+    {% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

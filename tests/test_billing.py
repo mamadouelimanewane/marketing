@@ -259,6 +259,17 @@ class BillingTests(TestCase):
         self.assertIn("-5 000 F CFA", one_day.text)
         self.assertIn("30 000 F CFA", one_day.text)
         self.assertEqual(self.client.get(REPORT, params={"start": self.today, "end": self.yesterday}).status_code, 400)
+        bank_path = "/facturation/rapprochement"
+        imported = self.client.post(bank_path + "/importer", data={
+            "token": "bill-test", "mode": "real", "account": "Compte fictif · test isolé",
+        }, files={"file": ("test.csv", f"identifiant;date;libelle;montant;devise;reference\n"
+                                       f"BANQUE-1;{self.today};Virement de test;10000;XOF;T-01\n", "text/csv")})
+        self.assertEqual(imported.status_code, 200)
+        with self.store.connect() as db:
+            movement_id = db.execute("SELECT id FROM bank_movements").fetchone()[0]
+        proposal = self.client.get(bank_path + f"/mouvements/{movement_id}")
+        self.assertIn("Référence concordante.", proposal.text)
+        self.assertIn("TEST-FACT-012", proposal.text)
 
     def test_active_recurrence_prepares_a_single_draft_and_skips_a_suspension(self):
         _, subscription_id = self.signed_contract()

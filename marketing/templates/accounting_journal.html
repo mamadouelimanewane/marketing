@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Journal comptable · Torodo{% endblock %}
+{% block head %}<script src="/static/owner-visa.js?v=2" defer></script>{% endblock %}
+{% block content %}
+{% set selection = 'mode=' ~ scope.mode ~ '&product=' ~ scope.product ~ '&start=' ~ scope.start ~ '&end=' ~ scope.end %}
+<a class="back" href="/facturation/encaissements?{{ selection }}">← Encaissements</a>
+<div class="page-heading record-heading">
+  <div><h1>Journal comptable</h1><p class="page-intro">Écritures des factures d’abonnement, des règlements et de leurs corrections.</p></div>
+  <a class="button-link secondary" href="/facturation/rapprochement?mode={{ 'bank' if scope.mode == 'bank' else 'real' }}">Rapprochement bancaire</a>
+</div>
+<nav class="filter-tabs" aria-label="Données du journal">
+  {% for mode, label in [('real', 'Journal réel'), ('wave', 'Simulation Wave'), ('bank', 'Simulation bancaire')] %}
+  <a href="{{ base }}?mode={{ mode }}&amp;product={{ scope.product }}&amp;start={{ scope.start }}&amp;end={{ scope.end }}"{% if scope.mode == mode %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if scope.simulated %}<p class="status-banner">Simulation · Écritures fictives.</p>{% endif %}
+<div class="stack">
+  <form method="get" action="{{ base }}" class="panel filters" aria-label="Filtrer le journal">
+    <input type="hidden" name="mode" value="{{ scope.mode }}">
+    <div><label for="journal-product">Produit</label><select name="product" id="journal-product">
+      <option value="0">Tous les produits</option>
+      {% for item in products %}<option value="{{ item.id }}"{% if scope.product == item.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select></div>
+    <div><label for="journal-start">Du</label><input type="date" name="start" id="journal-start" value="{{ scope.start }}" max="{{ today }}" required></div>
+    <div><label for="journal-end">Au</label><input type="date" name="end" id="journal-end" value="{{ scope.end }}" max="{{ today }}" required></div>
+    <button class="secondary">Appliquer les filtres</button>
+  </form>
+  <div class="stats" aria-label="Totaux du journal">
+    <div class="stat"><strong>{{ total }}</strong><span>Écritures sur la période</span></div>
+    <div class="stat"><strong>{{ xof(debit) }}</strong><span>Total débit</span></div>
+    <div class="stat"><strong>{{ xof(credit) }}</strong><span>Total crédit</span></div>
+  </div>
+  <section class="panel">
+    <h2>Ventes et trésorerie</h2>
+    {% if entries %}
+    <div class="table-wrap record-table" role="region" aria-label="Écritures comptables" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Date</th><th scope="col">Pièce</th><th scope="col">Compte</th><th scope="col">Débit</th><th scope="col">Crédit</th></tr></thead>
+        {% for item in entries %}
+        <tbody>
+          {% for account, left, right in item.lines %}
+          <tr>
+            <td data-label="Date">{{ item.day }}</td>
+            <td data-label="Pièce"><a href="/facturation/{{ item.source.id }}">{{ item.piece }} · {{ item.journal }}</a>
+              {% if loop.first %}<br>{{ item.label }} · {{ item.source.organization }}{% endif %}</td>
+            <td data-label="Compte">{{ account }}</td><td data-label="Débit">{{ xof(left) if left else '—' }}</td>
+            <td data-label="Crédit">{{ xof(right) if right else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        {% endfor %}
+      </table>
+    </div>
+    {% if page > 1 or more %}
+    <nav class="pagination inline-links" aria-label="Pages du journal">
+      {% if page > 1 %}<a href="?{{ selection }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+      {% if more %}<a href="?{{ selection }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}<p>Aucune écriture pour cette sélection.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Exporter le journal</h2>
+    <p>Le CSV reprend toutes les écritures de la sélection. Confirmez le téléchargement avec votre <a href="/visa">visa personnel</a>.</p>
+    <form method="post" action="{{ base }}/export" data-visa="{{ visa_action }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="mode" value="{{ scope.mode }}">
+      <input type="hidden" name="product" value="{{ scope.product }}">
+      <input type="hidden" name="start" value="{{ scope.start }}">
+      <input type="hidden" name="end" value="{{ scope.end }}">
+      <input type="hidden" name="snapshot" value="{{ snapshot }}">
+      <button>Viser et télécharger le journal CSV</button>
+    </form>
+    <p data-visa-status class="muted" role="status"></p>
+  </section>
+</div>
+{% endblock %}

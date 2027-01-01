@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Mouvement bancaire · Torodo{% endblock %}
+{% block head %}<script src="/static/owner-visa.js?v=2" defer></script>{% endblock %}
+{% block content %}
+<a class="back" href="{{ base }}?mode={{ movement.mode }}&amp;compte={{ movement.account_id }}&amp;statut=all">← Mouvements du compte</a>
+<div class="page-heading">
+  <h1>{{ movement.label }}</h1>
+  <p class="page-intro">{{ movement.account }} · {{ movement.external_id }}</p>
+</div>
+{% if movement.mode == 'bank' %}<p class="status-banner">Simulation bancaire · Mouvement fictif.</p>{% endif %}
+<div class="stack">
+  <section class="panel">
+    <h2>Mouvement importé</h2>
+    <dl>
+      <dt>Date comptable</dt><dd>{{ movement.booked_on }}</dd>
+      <dt>Montant</dt><dd><strong>{{ xof(movement.amount) }}</strong></dd>
+      <dt>Référence du relevé</dt><dd>{{ movement.reference or 'Non renseignée' }}</dd>
+      <dt>Source</dt><dd>{{ movement.filename }} · Importé le {{ movement.imported_at[:10] }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    {% if movement.match_id %}
+    <h2>{{ 'Règlement corrigé après rapprochement' if movement.payment_reversed_at else 'Mouvement rapproché' }}</h2>
+    <p><a href="/facturation/{{ movement.bill_id }}">Ouvrir la facture du règlement {{ movement.reconciled_reference }}</a></p>
+    <form method="post" action="{{ base }}/mouvements/{{ movement.id }}/delier" data-visa="{{ visa_unmatch }}"
+          data-opportunity="{{ movement.id }}" data-draft="{{ movement.match_id }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="match_id" value="{{ movement.match_id }}">
+      <input type="hidden" name="version_id" value="1">
+      <label for="bank-reason">Motif du retrait</label><input id="bank-reason" name="reason" maxlength="600" required>
+      <button class="secondary">Viser et retirer le rapprochement</button>
+    </form>
+    {% else %}
+    <h2>Virements à vérifier</h2>
+    {% if movement.amount < 0 %}
+    <p>Ce débit reste à examiner. Le rapprochement porte sur les virements reçus et déjà consignés.</p>
+    {% elif not proposals %}
+    <p>Aucun règlement consigné ne correspond à la référence ou au montant sur les {{ date_gap }} jours autour du mouvement.</p>
+    {% else %}
+    <p>Un rapprochement exige le même montant, une date à {{ date_gap }} jours près et votre <a href="/visa">visa personnel</a>. Vérifiez la référence avant de confirmer.</p>
+    <ul class="items">
+      {% for item in proposals %}
+      <li>
+        <strong>{{ xof(item.amount) }} · {{ item.reference }}</strong>
+        <p><a href="/facturation/{{ item.bill_id }}">{{ item.invoice_ref }} · {{ item.organization }}</a><br>
+        {{ item.product_name }} · {{ item.received_on }}</p>
+        {% if item.prior_match %}<p>Ce règlement est déjà rapproché.</p>
+        {% elif item.amount != movement.amount %}<p>Écart de montant de {{ xof((item.amount - movement.amount)|abs) }}.</p>
+        {% elif not item.compatible %}<p>Date hors de la fenêtre de {{ date_gap }} jours.</p>
+        {% else %}
+        <p>{{ 'Référence concordante.' if item.same_reference else 'Montant et date compatibles. Référence à vérifier.' }}</p>
+        <form method="post" action="{{ base }}/mouvements/{{ movement.id }}/rapprocher" data-visa="{{ visa_match }}"
+              data-opportunity="{{ movement.id }}" data-draft="{{ item.id }}">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <input type="hidden" name="payment" value="{{ item.id }}">
+          <input type="hidden" name="version_id" value="1">
+          <button class="secondary" aria-label="Viser et rapprocher le règlement {{ item.reference }}">Viser et rapprocher</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if more %}<p class="muted">Les 20 propositions les plus pertinentes sont affichées.</p>{% endif %}
+    {% endif %}
+    {% endif %}
+    <p data-visa-status class="muted" role="status"></p>
+  </section>
+  {% if history %}
+  <section class="panel">
+    <h2>Historique du rapprochement</h2>
+    <ul class="items">{% for change in history %}
+      <li><strong>{{ change.reference }}</strong> · Rapproché le {{ change.matched_at[:10] }}
+        {% if change.revoked_at %}<br>Retiré le {{ change.revoked_at[:10] }} · {{ change.reason }}{% endif %}</li>
+    {% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

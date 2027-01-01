@@ -10,6 +10,8 @@
   </div>
   {% if wave_simulation %}
     <a class="button-link" href="/paiements/wave-test{% if wave_overdue %}?scenario=retard{% endif %}">Ouvrir le simulateur Wave</a>
+  {% elif bank_simulation %}
+    <a class="button-link" href="/facturation/rapprochement?mode=bank">Rapprochement fictif</a>
   {% elif bill.subscription_id %}
     <a class="button-link secondary" href="/abonnements/{{ bill.subscription_id }}">Abonnement</a>
   {% elif bill.contract_id %}
@@ -99,7 +101,7 @@
         <p class="muted">Corrigé le {{ receipt.reversed_at[:10] }} · {{ receipt.reversal_reason }}</p>
         {% else %}
         <a href="/facturation/{{ bill.id }}/documents/recu?reglement={{ receipt.id }}">Voir le reçu{{ ' fictif' if bill.mode == 'simulation' else '' }} · {{ xof(receipt.amount) }}</a>
-        {% if not wave_simulation %}
+        {% if not wave_simulation and not bank_simulation %}
         <details class="choice-disclosure">
           <summary>Corriger cette saisie{{ ' fictive' if bill.mode == 'simulation' else '' }}</summary>
           {% set ledger = 'reglements-simules' if bill.mode == 'simulation' else 'reglements-constates' %}
@@ -136,7 +138,7 @@
     {% endif %}
   </section>
   {% endif %}
-  {% if bill.mode == 'simulation' and not wave_simulation and (not bill.simulated_on or bill.balance > 0) %}
+  {% if bill.mode == 'simulation' and not wave_simulation and not bank_simulation and (not bill.simulated_on or bill.balance > 0) %}
   <section class="panel">
     {% if bill.simulated_on %}
     <h2>Ajouter un règlement fictif</h2>

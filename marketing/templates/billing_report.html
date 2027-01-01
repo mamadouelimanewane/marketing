@@ -2,19 +2,24 @@
 {% block title %}Encaissements · Torodo{% endblock %}
 {% block head %}<script src="/static/owner-visa.js?v=2" defer></script>{% endblock %}
 {% block content %}
-<a class="back" href="/facturation?mode={{ 'simulation' if scope.wave else 'draft' }}&amp;product={{ scope.product }}">← Facturation</a>
+<a class="back" href="/facturation?mode={{ 'simulation' if scope.simulated else 'draft' }}&amp;product={{ scope.product }}">← Facturation</a>
 <div class="page-heading record-heading">
   <div><h1>Encaissements</h1>
     <p class="page-intro">Factures, mouvements de règlement et soldes à la date de clôture choisie.</p>
   </div>
-  {% if scope.wave %}<a class="button-link secondary" href="/paiements/wave-test?scenario=retard">Simulateur Wave</a>{% endif %}
+  <div class="inline-links">
+    <a class="button-link secondary" href="/facturation/journal?mode={{ scope.mode }}&amp;product={{ scope.product }}&amp;start={{ scope.start }}&amp;end={{ scope.end }}">Journal comptable</a>
+    {% if scope.wave %}<a class="button-link secondary" href="/paiements/wave-test?scenario=retard">Simulateur Wave</a>{% endif %}
+    {% if scope.mode == 'bank' %}<a class="button-link secondary" href="/facturation/rapprochement?mode=bank">Rapprochement fictif</a>{% endif %}
+  </div>
 </div>
 <nav class="filter-tabs" aria-label="Données d’encaissement">
-  {% for mode, label in [('real', 'Factures réelles'), ('wave', 'Simulation Wave')] %}
+  {% for mode, label in [('real', 'Factures réelles'), ('wave', 'Simulation Wave'), ('bank', 'Simulation bancaire')] %}
   <a href="{{ base }}?mode={{ mode }}&amp;product={{ scope.product }}&amp;start={{ scope.start }}&amp;end={{ scope.end }}"{% if scope.mode == mode %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
 {% if scope.wave %}<p class="status-banner">Simulation Wave · Données et mouvements fictifs.</p>{% endif %}
+{% if scope.mode == 'bank' %}<p class="status-banner">Simulation bancaire · Données et mouvements fictifs.</p>{% endif %}
 <form method="get" action="{{ base }}" class="panel filters" aria-label="Filtrer les encaissements">
   <input type="hidden" name="mode" value="{{ scope.mode }}">
   <div><label for="report-product">Produit</label><select name="product" id="report-product">

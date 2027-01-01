@@ -30,8 +30,11 @@ CONTRACT_SIGNATURE = "contract:record-signature"
 RECEIPT_EXPORT = "billing:receipt-export"
 REMINDER_EXPORT = "billing:reminder-export"
 BILLING_EXPORT = "billing:accounting-export"
+JOURNAL_EXPORT = "billing:journal-export"
+BANK_MATCH = "billing:bank-match"
+BANK_UNMATCH = "billing:bank-unmatch"
 PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open",
-            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BILLING_EXPORT}
+            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BILLING_EXPORT, JOURNAL_EXPORT, BANK_MATCH, BANK_UNMATCH}
 SETUP = "register"
 TTL = 120
 REQUIRED = UserVerificationRequirement.REQUIRED
@@ -60,7 +63,7 @@ def identity(request, store):
 
 
 def scoped(action, opportunity, draft, version, sender="", *, snapshot=""):
-    if action == BILLING_EXPORT:
+    if action in {BILLING_EXPORT, JOURNAL_EXPORT}:
         if not re.fullmatch(r"[0-9a-f]{64}", snapshot):
             raise HTTPException(400, "Ouvrez le tableau de bord avant de viser cet export.")
         return json.dumps([action, snapshot], separators=(",", ":"))

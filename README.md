@@ -138,6 +138,14 @@ Dans **Facturation → Encaissements et export**, choisissez le produit et les d
 
 Le téléchargement d’un ZIP demande un nouveau visa personnel pour la sélection affichée. Il contient trois CSV UTF-8 séparés par des points-virgules, avec des montants entiers en F CFA. `factures.csv` reprend les factures émises pendant la période et leur solde à la clôture. `reglements.csv` contient les mouvements de la période, dont les corrections sous forme de montants négatifs. `impayes.csv` contient les factures échues avec leur reste dû à la clôture. Chaque ligne identifie l’environnement réel ou fictif.
 
+## Journal comptable et rapprochement bancaire
+
+Le **Journal comptable** présente les écritures équilibrées des factures émises, des règlements consignés et de leurs corrections. Filtrez par produit et dates dans le journal réel ou un espace fictif. Le CSV utilise les comptes libellés de Torodo et chaque ligne renvoie à sa facture. Le téléchargement demande un visa personnel lié à la sélection et à son contenu.
+
+Dans **Facturation → Rapprochement bancaire**, importez un CSV UTF‑8 en XOF et utilisez le même libellé pour un même compte. Colonnes du modèle intégré : `identifiant;date;libelle;montant;devise;reference`. Les dates acceptées sont AAAA-MM-JJ et JJ/MM/AAAA. Le montant signé peut être remplacé par les colonnes `debit` et `credit`. Gardez un identifiant de mouvement stable entre les relevés. Un réimport identique ne crée aucun mouvement, et un identifiant dont les données diffèrent bloque le lot.
+
+Le rapprochement lie un crédit du relevé à un virement déjà consigné, de même montant et à trois jours près. La référence commune signale une proposition forte. Les écarts, débits et crédits non identifiés restent disponibles pour examen. La confirmation ou le retrait d’un lien requiert un visa personnel et reste dans l’historique. Un import ou un rapprochement ne crée aucun règlement et ne modifie aucun solde. Le scénario **Simulation bancaire** inclut un relevé fictif Cabinet 360.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.

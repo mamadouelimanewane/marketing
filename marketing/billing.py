@@ -88,6 +88,7 @@ SAMPLE_KEY = "simulation:cabinet360:pilot-v1"
 WAVE_SAMPLE_KEY = "simulation:cabinet360:wave-v1"
 WAVE_OVERDUE_KEY = "simulation:cabinet360:wave-overdue-v1"
 WAVE_KEYS = {WAVE_SAMPLE_KEY, WAVE_OVERDUE_KEY}
+BANK_SAMPLE_KEY = "simulation:cabinet360:banque-v1"
 BILLS = """
     SELECT b.*, i.reference AS invoice_ref, i.issued_on,
         COALESCE(CASE b.mode WHEN 'simulation' THEN (
@@ -197,8 +198,8 @@ def payment_log(db, bill):
 def simulation_open(bill):
     if bill["mode"] != "simulation" or not bill["simulated_on"]:
         raise HTTPException(409, "Ouvrez un scénario de règlement dans l’espace de simulation.")
-    if bill["source_key"] in WAVE_KEYS:
-        raise HTTPException(409, "Consignez ce règlement depuis le simulateur Wave.")
+    if bill["source_key"] in WAVE_KEYS or bill["source_key"] == BANK_SAMPLE_KEY:
+        raise HTTPException(409, "Ouvrez le simulateur associé à ce règlement fictif.")
 
 
 def routes(store, render, require_csrf):
@@ -304,6 +305,7 @@ def routes(store, render, require_csrf):
             "channels": CHANNELS, "payment_channels": PAYMENT_CHANNELS, "states": STATES, "cadences": CADENCES,
             "today": today, "wave_simulation": bill["source_key"] in WAVE_KEYS,
             "wave_overdue": bill["source_key"] == WAVE_OVERDUE_KEY,
+            "bank_simulation": bill["source_key"] == BANK_SAMPLE_KEY,
         })
 
     @router.post("/facturation/{bill_id}")
