@@ -76,3 +76,19 @@ class CampaignModelTests(TestCase):
         with self.store.connect() as db:
             for table in ("prospects", "outreach_drafts", "outreach_sends"):
                 self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+
+    def test_consent_model_is_separate_from_the_product_presentation(self):
+        with self.store.connect() as db:
+            product = db.execute("INSERT INTO products(name) VALUES ('Cabinet 360')").lastrowid
+        path = f"/campaigns/modeles/{product}"
+        consent = path + "?modele=accord&vague=1"
+        self.assertIn("Acceptez-vous que je vous adresse", self.client.get(consent).text)
+        self.assertEqual(self.client.get("/campaigns/modeles/1?modele=accord").status_code, 404)
+        text = {"token": "test", "revision": -1, "subject": "Accord · {{entreprise}}", "body": "Acceptez-vous ?"}
+        self.assertEqual(self.client.post(consent, data={**text, "token": "wrong"}).status_code, 403)
+        self.assertIn("Modèle enregistré", self.client.post(consent, data=text).text)
+        self.assertIn("Accord · {{entreprise}}", self.client.get(consent).text)
+        self.assertNotIn("Accord · {{entreprise}}", self.client.get(path).text)
+        self.assertEqual(self.client.post(consent, data=text).status_code, 409)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM outreach_sends").fetchone()[0], 0)

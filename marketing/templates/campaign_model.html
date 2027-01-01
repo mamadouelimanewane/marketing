@@ -1,10 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Modèle de campagne {{ product.name }} · Torodo{% endblock %}
+{% block title %}{{ 'Demande d’accord' if consent else 'Modèle de campagne' }} {{ product.name }} · Torodo{% endblock %}
 {% block content %}
 <script src="/static/campaign-model.js?v=2" defer></script>
 <a class="back" href="/campaigns/modeles">← Modèles de campagne</a>
-<h1>Modèle de campagne · {{ product.name }}</h1>
+<h1>{{ 'Demande d’accord' if consent else 'Modèle de campagne' }} · {{ product.name }}</h1>
+{% if has_selection %}
+<nav class="filter-tabs" aria-label="Modèles Cabinet 360">
+  <a href="/campaigns/modeles/{{ product.id }}{% if vague %}?vague=1{% endif %}"{% if not consent %} aria-current="page"{% endif %}>Présentation de Cabinet 360</a>
+  <a href="/campaigns/modeles/{{ product.id }}?modele=accord&amp;vague=1"{% if consent %} aria-current="page"{% endif %}>Demande d’accord</a>
+</nav>
+{% endif %}
 {% if saved %}<p class="approved" role="status">Modèle enregistré.</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="layout">
   <div class="stack">
     <section class="panel">

@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import re
+from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse, RedirectResponse
@@ -12,14 +13,26 @@ from . import campaign_audiences
 from .prospect_import import ImportProblem, normalize, web_url
 
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS campaign_models (
+TEMPLATE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS {table} (
     product_id INTEGER PRIMARY KEY REFERENCES products(id),
     subject TEXT NOT NULL,
     body TEXT NOT NULL,
     revision INTEGER NOT NULL DEFAULT 0
 )
 """
+MODEL_TABLES = {"presentation": "campaign_models", "accord": "campaign_consent_models"}
+SCHEMA = TEMPLATE_SCHEMA.format(table=MODEL_TABLES["presentation"])
+CONSENT_DEFAULT = (
+    "Votre accord pour une présentation de Cabinet 360 · {{entreprise}}",
+    "Bonjour,\n\n"
+    "Je suis Mamadou, le développeur de Cabinet 360, un logiciel en préparation pour le suivi des dossiers en cabinet comptable.\n\n"
+    "Acceptez-vous que je vous adresse par courriel une courte présentation de Cabinet 360 pour {{entreprise}} ? "
+    "Si oui, vous pouvez répondre « Oui, j’accepte de recevoir la présentation de Cabinet 360 ».\n\n"
+    "Si le sujet relève d’une autre personne dans votre cabinet, vous pouvez simplement m’indiquer sa fonction. "
+    "Sans réponse positive, je ne vous adresserai ni présentation ni relance.\n\n"
+    "Bien cordialement,\nMamadou",
+)
 CSV_BYTES = 4 * 1024 * 1024
 CSV_ROWS = 10_000
 NAME_FIELDS = {"entreprise", "organisation", "nom", "nom de l entreprise", "raison sociale"}
@@ -117,16 +130,27 @@ def check_model(subject, body):
 def routes(store, render, require_csrf):
     router = APIRouter(prefix="/campaigns/modeles")
 
-    def model(db, product_id):
+    def model(db, product_id, mode):
         product = db.execute("SELECT id, name FROM products WHERE id = ?", (product_id,)).fetchone()
         if not product:
             raise HTTPException(404, "Produit introuvable.")
-        current = db.execute("SELECT subject, body, revision FROM campaign_models WHERE product_id = ?",
+        consent = mode == "accord"
+        current_table = MODEL_TABLES[mode]
+        if consent and product["name"] not in campaign_audiences.DIRECTORIES:
+            raise HTTPException(404, "Ce produit ne dispose pas d’un modèle de demande d’accord.")
+        db.execute(TEMPLATE_SCHEMA.format(table=current_table))
+        current = db.execute(f"SELECT subject, body, revision FROM {current_table} WHERE product_id = ?",
                              (product_id,)).fetchone()
         if current is None:
-            subject, body = DEFAULTS.get(product["name"], ("{{entreprise}} · " + product["name"], ""))
+            subject, body = CONSENT_DEFAULT if consent else DEFAULTS.get(
+                product["name"], ("{{entreprise}} · " + product["name"], "")
+            )
             current = {"subject": subject, "body": body, "revision": -1}
         return product, current
+
+    def editor_context(product, values, mode, vague, **additional):
+        return {"product": product, "values": values, "consent": mode == "accord", "vague": vague,
+                "has_selection": product["name"] in campaign_audiences.DIRECTORIES, **additional}
 
     @router.get("")
     def index(request: Request, product: int = 0):
@@ -148,42 +172,43 @@ def routes(store, render, require_csrf):
                                  })
 
     @router.get("/{product_id}")
-    def editor(request: Request, product_id: int, saved: bool = False, vague: bool = False):
+    def editor(request: Request, product_id: int, saved: bool = False, vague: bool = False,
+               modele: Literal["presentation", "accord"] = "presentation"):
         previews = None
         with store.connect() as db:
-            db.execute(SCHEMA)
-            product, current = model(db, product_id)
+            product, current = model(db, product_id, modele)
             if vague and product["name"] in campaign_audiences.DIRECTORIES:
                 company_ids, _ = campaign_audiences.selection(db, product_id)
                 rows = campaign_audiences.directory_rows(db, product["name"])
                 previews = campaign_audiences.preview_records(rows, company_ids)
-        return render(request, "campaign_model.html", {
-            "product": product, "values": current, "saved": saved, "previews": previews,
-            "has_selection": product["name"] in campaign_audiences.DIRECTORIES,
-        })
+        return render(request, "campaign_model.html",
+                      editor_context(product, current, modele, vague, saved=saved, previews=previews))
 
     @router.post("/{product_id}")
     def save(request: Request, product_id: int, token: str = Form(), revision: int = Form(ge=-1),
-             subject: str = Form(), body: str = Form()):
+             subject: str = Form(), body: str = Form(), vague: bool = False,
+             modele: Literal["presentation", "accord"] = "presentation"):
         require_csrf(token)
         entered = {"subject": subject.strip(), "body": body.strip(), "revision": revision}
         error = check_model(entered["subject"], entered["body"])
         with store.connect() as db:
-            db.execute(SCHEMA)
+            table = MODEL_TABLES[modele]
+            db.execute(TEMPLATE_SCHEMA.format(table=table))
             db.execute("BEGIN IMMEDIATE")
-            product, current = model(db, product_id)
+            product, current = model(db, product_id, modele)
             if revision != current["revision"]:
                 raise HTTPException(409, "Ce modèle a été modifié. Rouvrez-le avant de continuer.")
             if not error:
-                db.execute("""
-                    INSERT INTO campaign_models(product_id, subject, body, revision) VALUES (?, ?, ?, 0)
+                db.execute(f"""
+                    INSERT INTO {table}(product_id, subject, body, revision) VALUES (?, ?, ?, 0)
                     ON CONFLICT(product_id) DO UPDATE SET subject = excluded.subject, body = excluded.body,
-                        revision = campaign_models.revision + 1
+                        revision = {table}.revision + 1
                 """, (product_id, entered["subject"], entered["body"]))
         if error:
-            return render(request, "campaign_model.html", {"product": product, "values": entered, "error": error,
-                          "has_selection": product["name"] in campaign_audiences.DIRECTORIES}, 400)
-        return RedirectResponse(f"/campaigns/modeles/{product_id}?saved=1", status_code=303)
+            return render(request, "campaign_model.html",
+                          editor_context(product, entered, modele, vague, error=error), 400)
+        return RedirectResponse(f"/campaigns/modeles/{product_id}?saved=1&modele={modele}&vague={int(vague)}",
+                                status_code=303)
 
     def available_directory(db, product_id):
         product = db.execute("SELECT id, name FROM products WHERE id = ?", (product_id,)).fetchone()

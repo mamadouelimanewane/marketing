@@ -8,7 +8,10 @@
     <p class="page-intro">Choisissez des cabinets dans l’annuaire avant de relire les aperçus.</p>
   </div>
   {% if revision >= 0 %}
-  <a class="button-link secondary" href="/campaigns/modeles/{{ product.id }}?vague=1">Voir l’aperçu enregistré</a>
+  <div class="inline-links">
+    <a class="button-link secondary" href="/campaigns/modeles/{{ product.id }}?vague=1">Voir l’aperçu enregistré</a>
+    <a class="button-link secondary" href="/campaigns/modeles/{{ product.id }}?modele=accord&amp;vague=1">Relire la demande d’accord</a>
+  </div>
   {% endif %}
 </div>
 {% if rows %}
