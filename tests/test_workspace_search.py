@@ -47,6 +47,10 @@ class WorkspaceSearchTests(TestCase):
         self.assertEqual(empty.status_code, 200)
         self.assertIn("Fonctions disponibles", empty.text)
         self.assertIn("Vérifier le visa d’envoi", empty.text)
+        self.assertIn('href="/facturation/encaissements"', empty.text)
+        report = self.client.get("/recherche", params={"q": "encaissements", "kind": "features",
+                                                       "product": self.cabinet_id})
+        self.assertIn(f'href="/facturation/encaissements?product={self.cabinet_id}"', report.text)
         found = self.client.get("/recherche", params={"q": "Préparer un devis", "kind": "features",
                                                       "product": self.cabinet_id})
         self.assertEqual(found.status_code, 200)

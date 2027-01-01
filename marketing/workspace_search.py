@@ -211,7 +211,7 @@ def routes(store, render, _require_csrf):
         if not kind or kind == "features":
             features = find_features(terms, exact, product)
             totals["features"] = len(features)
-            entries["features"] = features[:PER_GROUP if kind or not terms else PREVIEW]
+            entries["features"] = features if kind or not terms else features[:PREVIEW]
         if terms and kind != "features":
             with store.connect() as db:
                 for row in find_records(db, terms, exact, product, kind):
