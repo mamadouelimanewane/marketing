@@ -22,6 +22,7 @@ async function getVisa(form, action) {
     draft: form.dataset.draft || "0",
     version: form.elements.version_id?.value || "0",
     sender: form.elements.sender?.value || "",
+    snapshot: form.elements.snapshot?.value || "",
   }));
   const signed = action === "register"
     ? await navigator.credentials.create({ publicKey: credential.parseCreationOptionsFromJSON(challenge.options) })

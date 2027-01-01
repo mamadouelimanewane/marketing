@@ -7,6 +7,7 @@
   </div>
   {% if mode == 'simulation' %}
     <div class="inline-links">
+      <a class="button-link secondary" href="/facturation/encaissements?mode=wave&amp;product={{ product }}">Encaissements Wave fictifs</a>
       <a class="button-link" href="/paiements/wave-test">Simulateur Wave</a>
       {% if scenario_available %}
       <form method="post" action="/facturation/simulation">
@@ -16,7 +17,10 @@
       {% endif %}
     </div>
   {% elif mode == 'draft' %}
-    <a class="button-link secondary" href="/contrats?product={{ product }}">Ouvrir les contrats</a>
+    <div class="inline-links">
+      <a class="button-link" href="/facturation/encaissements?product={{ product }}">Encaissements et export</a>
+      <a class="button-link secondary" href="/contrats?product={{ product }}">Ouvrir les contrats</a>
+    </div>
   {% endif %}
 </div>
 <nav class="filter-tabs" aria-label="Espaces de facturation">

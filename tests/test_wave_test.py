@@ -1,13 +1,22 @@
+import csv
+from io import BytesIO
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import time
+from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
+from zipfile import ZipFile
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from webauthn.helpers import bytes_to_base64url
 
+from marketing import owner_visa
 from marketing.app import create_app
 from marketing.billing import WAVE_OVERDUE_KEY
+from marketing.billing_reports import BASE as REPORT
 from marketing.storage import Storage
 from marketing.wave_test import BASE, dispatch, read_signed_event, signature_for, simulated_event
 
@@ -122,3 +131,65 @@ class WaveTestTests(TestCase):
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM billing_simulated_receipts").fetchone()[0], 2)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM billing_payments").fetchone()[0], 0)
+
+    def test_accounting_export_for_wave_is_private_bound_to_the_preview_and_reconciled(self):
+        self.assertEqual(self.post(BASE).status_code, 200)
+        with self.store.connect() as db:
+            owner_visa.ensure_schema(db)
+            db.execute("""
+                INSERT INTO owner_visa_credential(id, origin, credential_id, public_key, sign_count, created_at)
+                VALUES (1, 'http://localhost', ?, ?, 0, 0)
+            """, (bytes_to_base64url(b"test-owner"), bytes_to_base64url(b"test-key")))
+            bill = db.execute("SELECT * FROM billing_drafts").fetchone()
+        selection = {"mode": "wave", "product": bill["product_id"],
+                     "start": bill["planned_on"], "end": bill["planned_on"]}
+
+        def snapshot(page):
+            self.assertEqual(page.status_code, 200)
+            return re.search(r'name="snapshot" value="([0-9a-f]{64})"', page.text)[1]
+
+        empty = snapshot(self.client.get(REPORT, params=selection))
+        first = self.open_session(25000)
+        self.assertEqual(self.post(BASE + f"/sessions/{first['id']}/notification", outcome="success").status_code, 200)
+        second = self.open_session(35000)
+        self.assertEqual(self.post(BASE + f"/sessions/{second['id']}/notification", outcome="success").status_code, 200)
+        with self.store.connect() as db:
+            event = db.execute("SELECT id FROM wave_test_events ORDER BY rowid LIMIT 1").fetchone()[0]
+        self.assertEqual(self.post(BASE + f"/evenements/{event}/rejouer").status_code, 200)
+
+        page = self.client.get(REPORT, params=selection)
+        self.assertIn("25 000 F CFA", page.text)
+        self.assertIn("35 000 F CFA", page.text)
+        real = self.client.get(REPORT, params={**selection, "mode": "real"})
+        self.assertNotIn("Cabinet fictif du Baobab", real.text)
+        self.assertNotIn("60 000 F CFA", real.text)
+        path = REPORT + "/export"
+        self.assertEqual(self.client.get(path).status_code, 405)
+        self.assertEqual(self.post(path, snapshot=empty, **selection).status_code, 409)
+        current = snapshot(page)
+        self.assertEqual(self.post(path, snapshot=current, **selection).status_code, 403)
+        self.assertEqual(self.post(path, snapshot=current, **{**selection, "product": 0}).status_code, 409)
+        visa = self.post("/visa/challenge", action=owner_visa.BILLING_EXPORT, snapshot=current).json()
+        approved = {"visa_ticket": visa["ticket"], "visa_assertion": '{"test":true}'}
+        other_scope = {**selection, "mode": "real"}
+        with patch.object(owner_visa, "verify_authentication_response",
+                          return_value=SimpleNamespace(credential_id=b"test-owner", new_sign_count=1)) as verify:
+            self.assertEqual(self.post(path, **other_scope, snapshot=snapshot(real), **approved).status_code, 403)
+            download = self.post(path, **selection, snapshot=current, **approved)
+            self.assertEqual(download.status_code, 200)
+            self.assertIn("torodo-simulation-wave", download.headers["Content-Disposition"])
+            self.assertEqual(download.headers["Cache-Control"], "no-store")
+            self.assertEqual(self.post(path, **selection, snapshot=current, **approved).status_code, 403)
+            verify.assert_called_once()
+
+        with ZipFile(BytesIO(download.content)) as bundle:
+            self.assertEqual(set(bundle.namelist()), {"factures.csv", "reglements.csv", "impayes.csv"})
+            invoices, payments, overdue = (list(csv.DictReader(bundle.read(name).decode("utf-8-sig").splitlines(), delimiter=";"))
+                                          for name in ("factures.csv", "reglements.csv", "impayes.csv"))
+        self.assertEqual(len(invoices), 1)
+        self.assertEqual(invoices[0]["reste_du_a_date"], "0")
+        self.assertEqual(invoices[0]["environnement"], "SIMULATION_WAVE")
+        self.assertEqual(invoices[0]["total_ttc"], "60000")
+        self.assertEqual([row["montant_signe"] for row in payments], ["25000", "35000"])
+        self.assertTrue(all(row["id_facture"] == invoices[0]["id_facture"] for row in payments))
+        self.assertEqual(overdue, [])

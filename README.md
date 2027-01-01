@@ -132,6 +132,12 @@ Dans **Facturation**, choisissez **Impayés échus** pour ouvrir une relance. Le
 
 L’onglet **Reçus et impayés** du simulateur Wave utilise une facture mensuelle fictive déjà échue. Son dossier permet de vérifier l’évolution de la relance après des règlements partiels et de consulter les reçus fictifs.
 
+## Contrôler les encaissements et exporter le relevé comptable
+
+Dans **Facturation → Encaissements et export**, choisissez le produit et les dates. Le total facturé suit la date d’émission. Le total encaissé suit la date de chaque mouvement et déduit les corrections à leur date. Les soldes et impayés sont calculés à la date de fin, y compris pour les factures émises avant le début du filtre. La vue réelle reprend les factures d’abonnement déjà émises et consignées. L’onglet **Simulation Wave** reprend uniquement les dossiers Wave fictifs.
+
+Le téléchargement d’un ZIP demande un nouveau visa personnel pour la sélection affichée. Il contient trois CSV UTF-8 séparés par des points-virgules, avec des montants entiers en F CFA. `factures.csv` reprend les factures émises pendant la période et leur solde à la clôture. `reglements.csv` contient les mouvements de la période, dont les corrections sous forme de montants négatifs. `impayes.csv` contient les factures échues avec leur reste dû à la clôture. Chaque ligne identifie l’environnement réel ou fictif.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.

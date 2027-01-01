@@ -29,8 +29,9 @@ SCHEMA = (
 CONTRACT_SIGNATURE = "contract:record-signature"
 RECEIPT_EXPORT = "billing:receipt-export"
 REMINDER_EXPORT = "billing:reminder-export"
+BILLING_EXPORT = "billing:accounting-export"
 PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open",
-            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT}
+            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BILLING_EXPORT}
 SETUP = "register"
 TTL = 120
 REQUIRED = UserVerificationRequirement.REQUIRED
@@ -58,7 +59,11 @@ def identity(request, store):
     return host, f"{scheme}://{authority}"
 
 
-def scoped(action, opportunity, draft, version, sender=""):
+def scoped(action, opportunity, draft, version, sender="", *, snapshot=""):
+    if action == BILLING_EXPORT:
+        if not re.fullmatch(r"[0-9a-f]{64}", snapshot):
+            raise HTTPException(400, "Ouvrez le tableau de bord avant de viser cet export.")
+        return json.dumps([action, snapshot], separators=(",", ":"))
     if action not in PURPOSES or not all(0 < value < 10**12 for value in (opportunity, draft, version)):
         raise HTTPException(400, "Action de visa inconnue.")
     return json.dumps([action, opportunity, draft, version, sender if action == "gmail:send" else ""],
@@ -88,9 +93,9 @@ def consume(db, ticket, timestamp):
         raise HTTPException(403, "Ce visa a déjà été utilisé.")
 
 
-def require_visa(store, request, action, opportunity, draft, version, ticket, assertion, sender=""):
+def require_visa(store, request, action, opportunity, draft, version, ticket, assertion, sender="", *, snapshot=""):
     rp, origin = identity(request, store)
-    purpose = scoped(action, opportunity, draft, version, sender)
+    purpose = scoped(action, opportunity, draft, version, sender, snapshot=snapshot)
     with store.connect() as db:
         ensure_schema(db)
         db.execute("BEGIN IMMEDIATE")
@@ -128,10 +133,11 @@ def routes(store, render, require_csrf):
 
     @router.post("/challenge")
     def challenge(request: Request, token: str = Form(), action: str = Form(), opportunity: int = Form(0),
-                  draft: int = Form(0), version: int = Form(0), sender: str = Form("", max_length=254)):
+                  draft: int = Form(0), version: int = Form(0), sender: str = Form("", max_length=254),
+                  snapshot: str = Form("", max_length=64)):
         require_csrf(token)
         rp, origin = identity(request, store)
-        purpose = SETUP if action == SETUP else scoped(action, opportunity, draft, version, sender)
+        purpose = SETUP if action == SETUP else scoped(action, opportunity, draft, version, sender, snapshot=snapshot)
         with store.connect() as db:
             ensure_schema(db)
             db.execute("BEGIN IMMEDIATE")

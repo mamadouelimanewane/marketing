@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Encaissements · Torodo{% endblock %}
+{% block head %}<script src="/static/owner-visa.js?v=2" defer></script>{% endblock %}
+{% block content %}
+<a class="back" href="/facturation?mode={{ 'simulation' if scope.wave else 'draft' }}&amp;product={{ scope.product }}">← Facturation</a>
+<div class="page-heading record-heading">
+  <div><h1>Encaissements</h1>
+    <p class="page-intro">Factures, mouvements de règlement et soldes à la date de clôture choisie.</p>
+  </div>
+  {% if scope.wave %}<a class="button-link secondary" href="/paiements/wave-test?scenario=retard">Simulateur Wave</a>{% endif %}
+</div>
+<nav class="filter-tabs" aria-label="Données d’encaissement">
+  {% for mode, label in [('real', 'Factures réelles'), ('wave', 'Simulation Wave')] %}
+  <a href="{{ base }}?mode={{ mode }}&amp;product={{ scope.product }}&amp;start={{ scope.start }}&amp;end={{ scope.end }}"{% if scope.mode == mode %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if scope.wave %}<p class="status-banner">Simulation Wave · Données et mouvements fictifs.</p>{% endif %}
+<form method="get" action="{{ base }}" class="panel filters" aria-label="Filtrer les encaissements">
+  <input type="hidden" name="mode" value="{{ scope.mode }}">
+  <div><label for="report-product">Produit</label><select name="product" id="report-product">
+    <option value="0">Tous les produits</option>
+    {% for item in products %}<option value="{{ item.id }}"{% if scope.product == item.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select></div>
+  <div><label for="report-start">Du</label><input type="date" name="start" id="report-start" value="{{ scope.start }}" max="{{ today }}" required></div>
+  <div><label for="report-end">Au</label><input type="date" name="end" id="report-end" value="{{ scope.end }}" max="{{ today }}" required></div>
+  <button class="secondary">Appliquer les filtres</button>
+</form>
+<div class="stack">
+  <section aria-labelledby="report-totals">
+    <h2 id="report-totals">Du {{ scope.start.strftime('%d/%m/%Y') }} au {{ scope.end.strftime('%d/%m/%Y') }}</h2>
+    <div class="dashboard-summary">
+      <div class="stat"><strong>{{ xof(report.billed) }}</strong><span>Facturé TTC sur la période</span></div>
+      <div class="stat"><strong>{{ xof(report.collected) }}</strong><span>Encaissements nets sur la période</span></div>
+      <div class="stat"><strong>{{ xof(report.open_total) }}</strong><span>Reste à encaisser à la clôture</span></div>
+      <div class="stat"><strong>{{ xof(report.overdue_total) }}</strong><span>Impayés échus à la clôture</span></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Encaissements par canal</h2>
+    {% if report.channels %}
+    <ul class="items">
+      {% for channel, amount in report.channels %}
+      <li class="product-row"><span>{{ channel }}</span><strong>{{ xof(amount) }}</strong></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Aucun mouvement de règlement sur cette période.</p>{% endif %}
+    {% if report.movements %}
+    <h3>Derniers mouvements de la période</h3>
+    <div class="table-wrap record-table" role="region" aria-label="Mouvements de règlement" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Date</th><th scope="col">Facture</th><th scope="col">Mouvement</th><th scope="col">Montant</th></tr></thead>
+        <tbody>
+          {% for item in (report.movements|reverse|list)[:10] %}
+          <tr><td data-label="Date">{{ item.movement_on }}</td>
+              <td data-label="Facture"><a href="/facturation/{{ item.id }}">{{ item.reference }}</a><br>{{ item.organization }}</td>
+              <td data-label="Mouvement">{{ 'Correction' if item.reversed_entry else 'Encaissement' }} · {{ item.channel_name }}</td>
+              <td data-label="Montant">{{ xof(item.amount_signed) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Impayés échus à la clôture</h2>
+    {% if report.overdue %}
+    <div class="table-wrap record-table" role="region" aria-label="Impayés échus" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Facture</th><th scope="col">Échéance</th><th scope="col">Retard</th><th scope="col">Reste dû</th></tr></thead>
+        <tbody>
+          {% for item in report.overdue[:10] %}
+          <tr><td data-label="Facture"><a href="/facturation/{{ item.id }}">{{ item.reference }}</a><br>{{ item.organization }}</td>
+              <td data-label="Échéance">{{ item.due_on }}</td>
+              <td data-label="Retard">{{ item.days_late }} jour{{ 's' if item.days_late > 1 else '' }}</td>
+              <td data-label="Reste dû">{{ xof(item.balance) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if report.overdue|length > 10 %}<p class="muted">10 factures affichées sur {{ report.overdue|length }}. L’export contient la liste complète.</p>{% endif %}
+    {% else %}<p>Aucun impayé échu à cette date.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Export comptable</h2>
+    <p>Le ZIP contient trois CSV. Le <a href="/visa">visa personnel</a> est requis à chaque téléchargement.</p>
+    <ul class="items">
+      <li><strong>factures.csv</strong> · Factures émises sur la période <span class="tag neutral">{{ report.invoices|length }}</span></li>
+      <li><strong>reglements.csv</strong> · Mouvements et corrections sur la période <span class="tag neutral">{{ report.movements|length }}</span></li>
+      <li><strong>impayes.csv</strong> · Factures échues à la clôture avec un solde <span class="tag neutral">{{ report.overdue|length }}</span></li>
+    </ul>
+    <form method="post" action="{{ base }}/export" data-visa="{{ visa_action }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="mode" value="{{ scope.mode }}">
+      <input type="hidden" name="product" value="{{ scope.product }}">
+      <input type="hidden" name="start" value="{{ scope.start }}">
+      <input type="hidden" name="end" value="{{ scope.end }}">
+      <input type="hidden" name="snapshot" value="{{ snapshot }}">
+      <button>Viser et télécharger le ZIP</button>
+    </form>
+    <p data-visa-status class="muted" role="status"></p>
+  </section>
+</div>
+{% endblock %}

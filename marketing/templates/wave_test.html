@@ -7,7 +7,10 @@
   <div><h1>Wave · Simulation de rapprochement</h1>
     <p class="page-intro">Cabinet 360 · Sessions et notifications fictives, sans connexion à un portefeuille.</p>
   </div>
-  {% if bill %}<a class="button-link secondary" href="/facturation/{{ bill.id }}">Voir le dossier fictif</a>{% endif %}
+  {% if bill %}<div class="inline-links">
+    <a class="button-link secondary" href="/facturation/{{ bill.id }}">Voir le dossier fictif</a>
+    <a class="button-link secondary" href="/facturation/encaissements?mode=wave&amp;product={{ bill.product_id }}">Voir les encaissements fictifs</a>
+  </div>{% endif %}
 </div>
 <nav class="filter-tabs" aria-label="Scénarios Wave">
   <a href="{{ base }}"{% if scenario == 'standard' %} aria-current="page"{% endif %}>Rapprochement</a>

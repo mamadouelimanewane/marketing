@@ -1,16 +1,20 @@
+import csv
 from datetime import date, timedelta
+from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 from webauthn.helpers import bytes_to_base64url
 
 from marketing import owner_visa
 from marketing.app import create_app
+from marketing.billing_reports import BASE as REPORT, Scope, archive, read_report
 from marketing.recurring import first_period_at_or_after, prepare_due_drafts
 from marketing.sales_cycle_store import create_subscriptions, ensure_schema
 from marketing.storage import Storage
@@ -205,6 +209,56 @@ class BillingTests(TestCase):
         self.assertNotIn(draft, self.client.get(queue).text)
         self.assertEqual(self.client.get(reminder).status_code, 409)
 
+
+    def test_report_carries_older_invoices_forward_and_dates_corrections(self):
+        product, sub_id = self.signed_contract()
+        draft = self.post(f"/abonnements/{sub_id}/facturation", period_on=self.start).url.path
+        due = (date.today() - timedelta(days=20)).isoformat()
+        self.assertEqual(self.post(draft, revision=1, planned_on=self.start, due_on=due,
+                                   tax_amount=0, tax_basis="Hypothèse").status_code, 200)
+        issue = self.post(draft + "/facture-emise", revision=2, reference="TEST-FACT-012", issued_on=self.start)
+        self.assertEqual(issue.status_code, 200)
+        ledger = draft + "/reglements-constates"
+        received = (date.today() - timedelta(days=9)).isoformat()
+        payment = {"channel": "bank", "amount": 15000, "reference": "T-01", "received_on": received,
+                   "evidence": "  =FORMULE()"}
+        self.assertEqual(self.post(ledger, revision=3, **payment).status_code, 200)
+        with self.store.connect() as db:
+            payment_id = db.execute("SELECT id FROM billing_payments").fetchone()[0]
+        reverse = self.post(ledger + f"/{payment_id}/annuler", revision=4, reason="Saisie en double")
+        self.assertEqual(reverse.status_code, 200)
+        self.assertEqual(self.post(ledger, revision=5, **{**payment, "amount": 10000, "received_on": self.today}).status_code, 200)
+
+        start = date.today() - timedelta(days=10)
+        closing = Scope("real", product, start, date.fromisoformat(self.yesterday))
+        current = Scope("real", product, start, date.fromisoformat(self.today))
+        with self.store.connect() as db:
+            history = read_report(db, closing)
+            report = read_report(db, current)
+        self.assertEqual(history["billed"], 0)
+        self.assertEqual(history["collected"], 15000)
+        self.assertEqual(history["overdue_total"], 25000)
+        self.assertEqual(report["billed"], 0)
+        self.assertEqual(report["collected"], 10000)
+        self.assertEqual(report["open_total"], 30000)
+        self.assertEqual(report["overdue_total"], 30000)
+        with ZipFile(BytesIO(archive(current, report))) as bundle:
+            invoices, movements, overdue = (list(csv.DictReader(bundle.read(name).decode("utf-8-sig").splitlines(), delimiter=";"))
+                                            for name in ("factures.csv", "reglements.csv", "impayes.csv"))
+        self.assertEqual(invoices, [])
+        self.assertEqual([row["montant_signe"] for row in movements], ["15000", "-15000", "10000"])
+        self.assertEqual(movements[0]["justificatif"], "'=FORMULE()")
+        self.assertEqual(movements[1]["date_mouvement"], self.today)
+        self.assertEqual(movements[1]["date_reglement"], received)
+        self.assertEqual(movements[1]["motif_correction"], "Saisie en double")
+        self.assertEqual(overdue[0]["reste_du_a_date"], "30000")
+        self.assertEqual(overdue[0]["numero_facture"], "TEST-FACT-012")
+        self.assertEqual(overdue[0]["jours_de_retard"], "20")
+        self.assertEqual(overdue[0]["environnement"], "REEL")
+        one_day = self.client.get(REPORT, params={"product": product, "start": self.today, "end": self.today})
+        self.assertIn("-5 000 F CFA", one_day.text)
+        self.assertIn("30 000 F CFA", one_day.text)
+        self.assertEqual(self.client.get(REPORT, params={"start": self.today, "end": self.yesterday}).status_code, 400)
 
     def test_active_recurrence_prepares_a_single_draft_and_skips_a_suspension(self):
         _, subscription_id = self.signed_contract()
