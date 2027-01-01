@@ -32,7 +32,7 @@
     <p class="muted">Du {{ start.strftime('%d/%m/%Y') }} au {{ end.strftime('%d/%m/%Y') }} · Clôture visée le {{ closure.closed_at[:10] }} · {{ 'Cabinet 360 fictif' if mode == 'bank' else 'Périmètre de la clôture, tous produits' }}</p>
     <div class="stats">
       <div class="stat"><strong>{{ xof(statements.assets) }}</strong><span>Total actif</span></div>
-      <div class="stat"><strong>{{ xof(statements.revenue) }}</strong><span>Résultat de la période dans Torodo</span></div>
+      <div class="stat"><strong>{{ xof(statements.result) }}</strong><span>Résultat de la période dans Torodo</span></div>
       <div class="stat"><strong>{{ xof(statements.cash) }}</strong><span>Trésorerie comptabilisée à la clôture</span></div>
     </div>
   </section>
@@ -54,7 +54,7 @@
       </table>
     </div>
     {% if vue == 'tresorerie' %}<p class="muted">Écart relevés–journal conservé à la clôture {{ xof(bank_gap) }}. Les règlements à classer restent dans une rubrique du bilan.</p>{% endif %}
-    <p class="muted">Ces états couvrent les écritures de facturation et de règlement des abonnements consignées dans Torodo.</p>
+    <p class="muted">Ces états couvrent les ventes, dépenses et règlements consignés dans la clôture de Torodo.</p>
   </section>
   <section class="panel">
     <h2>Exporter les trois états</h2>

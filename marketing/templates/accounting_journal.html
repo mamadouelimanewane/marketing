@@ -5,7 +5,7 @@
 {% set selection = 'mode=' ~ scope.mode ~ '&product=' ~ scope.product ~ '&start=' ~ scope.start ~ '&end=' ~ scope.end %}
 <a class="back" href="/facturation/encaissements?{{ selection }}">← Encaissements</a>
 <div class="page-heading record-heading">
-  <div><h1>Journal comptable</h1><p class="page-intro">Écritures des factures d’abonnement, des règlements et de leurs corrections.</p></div>
+  <div><h1>Journal comptable</h1><p class="page-intro">Écritures de ventes, d’achats et de trésorerie.</p></div>
   <div class="inline-links">
     <a class="button-link" href="/facturation/livres?{{ selection }}">Grand livre et balance</a>
     <a class="button-link secondary" href="/facturation/cloture?mode={{ 'bank' if scope.mode == 'bank' else 'real' }}">Clôture mensuelle</a>
@@ -35,7 +35,7 @@
     <div class="stat"><strong>{{ xof(credit) }}</strong><span>Total crédit</span></div>
   </div>
   <section class="panel">
-    <h2>Ventes et trésorerie</h2>
+    <h2>Ventes, achats et trésorerie</h2>
     {% if entries %}
     <div class="table-wrap record-table" role="region" aria-label="Écritures comptables" tabindex="0">
       <table>
@@ -45,7 +45,7 @@
           {% for account, left, right in item.lines %}
           <tr>
             <td data-label="Date">{{ item.day }}</td>
-            <td data-label="Pièce"><a href="/facturation/{{ item.source.id }}">{{ item.piece }} · {{ item.journal }}</a>
+            <td data-label="Pièce"><a href="{{ item.href }}">{{ item.piece }} · {{ item.journal }}</a>
               {% if loop.first %}<br>{{ item.label }} · {{ item.source.organization }}{% endif %}</td>
             <td data-label="Compte">{{ account }}</td><td data-label="Débit">{{ xof(left) if left else '—' }}</td>
             <td data-label="Crédit">{{ xof(right) if right else '—' }}</td>

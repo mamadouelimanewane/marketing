@@ -1,6 +1,7 @@
 import csv
 from datetime import date, timedelta
 from io import BytesIO
+import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -18,6 +19,7 @@ from marketing.accounting_statements import BASE as STATEMENTS, Balance, financi
 from marketing.app import create_app
 from marketing.bank_reconciliation import BASE as BANK
 from marketing.storage import Storage
+from marketing.supplier_store import BASE as SUPPLIERS
 
 
 CLOSE = accounting_closing.BASE
@@ -234,3 +236,109 @@ class AccountingClosingTests(TestCase):
         self.assertIn(("Soldes", "Trésorerie comptabilisée à l’ouverture", 25000), states["tresorerie"])
         self.assertIn(("Totaux", "Variation nette de trésorerie", 45000), states["tresorerie"])
         self.assertEqual(states["cash"], 70000)
+
+    def test_supplier_bill_flows_through_bank_review_and_signed_statements(self):
+        sample = self.post(SUPPLIERS + "/simulation")
+        self.assertEqual(sample.status_code, 200)
+        self.assertIn("23 600 F CFA", sample.text)
+        self.assertNotIn("Hébergeur fictif du Baobab", self.client.get(SUPPLIERS).text)
+        path = sample.url.path
+        bill_id = int(path.rsplit("/", 1)[1])
+        journal_path = "/facturation/journal"
+        dates = {"mode": "bank", "start": self.start.isoformat(), "end": self.end.isoformat()}
+        self.assertNotIn("Hébergement Cabinet 360", self.client.get(journal_path, params=dates).text)
+        self.assertEqual(self.post(path + "/comptabiliser", revision=1).status_code, 403)
+        with self.verify_owner():
+            visa = self.visa(owner_visa.SUPPLIER_POST, opportunity=bill_id, draft=bill_id, version=1)
+            posted = self.post(path + "/comptabiliser", revision=1, **visa)
+            self.assertIn("À payer", posted.text)
+            self.assertEqual(self.post(path + "/comptabiliser", revision=1, **visa).status_code, 403)
+            payment = {"channel": "bank", "amount": 10000, "paid_on": self.end.isoformat(),
+                       "reference": "VIR-FOURN-TEST", "evidence": "Relevé fictif"}
+            self.assertEqual(self.post(path + "/reglements", revision=2, **{**payment, "amount": 23601}).status_code, 409)
+            self.assertIn("Brouillon de règlement à viser", self.post(path + "/reglements", revision=2, **payment).text)
+            with self.store.connect() as db:
+                payment_id = db.execute("SELECT id FROM supplier_payments WHERE bill_id = ?", (bill_id,)).fetchone()["id"]
+            payment_path = f"{path}/reglements/{payment_id}/comptabiliser"
+            self.assertEqual(self.post(payment_path, revision=3).status_code, 403)
+            self.assertNotIn("VIR-FOURN-TEST", self.client.get(journal_path, params=dates).text)
+            signed = self.visa(owner_visa.SUPPLIER_PAYMENT, opportunity=bill_id, draft=payment_id, version=3)
+            settled = self.post(payment_path, revision=3, **signed)
+            self.assertIn("Partiellement réglée", settled.text)
+            self.assertIn("13 600 F CFA", settled.text)
+            self.assertEqual(self.post(path + "/reglements", revision=4, **payment).status_code, 409)
+
+            content = f"identifiant;date;libelle;montant;devise;reference\nFOURNISSEUR-1;{self.end};Test fournisseur;-10000;XOF;VIR-FOURN-TEST\n"
+            bank_upload = self.client.post(BANK + "/importer", data={
+                "token": "closing-test", "mode": "bank", "account": self.bank["label"],
+            }, files={"file": ("fournisseur-fictif.csv", content, "text/csv")})
+            self.assertEqual(bank_upload.status_code, 200)
+            with self.store.connect() as db:
+                movement = db.execute("SELECT id FROM bank_movements WHERE external_id = 'FOURNISSEUR-1'").fetchone()["id"]
+            bank_path = BANK + f"/mouvements/{movement}"
+            self.assertIn("Référence concordante.", self.client.get(bank_path).text)
+            self.assertEqual(self.post(bank_path + "/rapprocher", payment=payment_id).status_code, 403)
+            match_visa = self.visa(owner_visa.BANK_MATCH, opportunity=movement, draft=payment_id, version=1)
+            matched = self.post(bank_path + "/rapprocher", payment=payment_id, **match_visa)
+            self.assertIn("Mouvement rapproché", matched.text)
+            self.assertIn(f'href="{path}"', matched.text)
+
+            self.assertEqual(self.statement(157000).status_code, 200)
+            self.post(CLOSE + "/note", **self.selection, note="Écart documenté sur la partie ventes du scénario fictif.")
+            digest = self.snapshot()
+            close = self.visa(owner_visa.CLOSE_MONTH, snapshot=digest)
+            self.assertIn("Période clôturée", self.post(CLOSE + "/valider", **self.selection, snapshot=digest, **close).text)
+
+        sheet = self.client.get(STATEMENTS, params=self.selection)
+        self.assertIn("13 600 F CFA", sheet.text)
+        self.assertIn("53 600 F CFA", sheet.text)
+        self.assertIn("Taxes sur achats à récupérer", sheet.text)
+        income = self.client.get(STATEMENTS, params={**self.selection, "vue": "resultat"})
+        self.assertIn("Hébergement et infrastructure", income.text)
+        self.assertIn("20 000 F CFA", income.text)
+        self.assertIn("40 000 F CFA", income.text)
+        cash = self.client.get(STATEMENTS, params={**self.selection, "vue": "tresorerie"})
+        self.assertIn("-10 000 F CFA", cash.text)
+        self.assertIn("50 000 F CFA", cash.text)
+        self.assertIn("7 000 F CFA", cash.text)
+        with self.store.connect() as db:
+            snapshot = json.loads(db.execute("SELECT review FROM accounting_closures").fetchone()["review"])
+        bank = snapshot["bank"]
+        self.assertFalse(any(row["ref"] == "FOURNISSEUR-1" for row in bank["gaps"]))
+        trace = next(row for row in bank["trace"] if row["external_id"] == "FOURNISSEUR-1")
+        self.assertEqual((trace["origin"], trace["payment"]), ("fournisseur", payment_id))
+
+    def test_expense_and_previously_recorded_cash_payment_can_be_corrected_with_visa(self):
+        with self.store.connect() as db:
+            product = db.execute("SELECT id FROM products WHERE name = 'Cabinet 360'").fetchone()["id"]
+        today = date.today().isoformat()
+        data = {"mode": "real", "product": product, "kind": "expense", "supplier": "Transporteur fictif",
+                "reference": "EXP-001", "category": "travel", "label": "Déplacement fictif",
+                "invoice_on": today, "due_on": today, "subtotal": 5000, "tax": 1000,
+                "tax_handling": "cost", "evidence": "Reçu fictif"}
+        draft = self.post(SUPPLIERS, **data)
+        self.assertEqual(draft.status_code, 200)
+        self.assertEqual(self.post(SUPPLIERS, **{**data, "supplier": " TRANSPORTEUR FICTIF "}).status_code, 409)
+        path = draft.url.path
+        bill_id = int(path.rsplit("/", 1)[1])
+        with self.verify_owner():
+            visa = self.visa(owner_visa.SUPPLIER_POST, opportunity=bill_id, draft=bill_id, version=1)
+            self.assertEqual(self.post(path + "/comptabiliser", revision=1, **visa).status_code, 200)
+            self.assertEqual(self.post(path + "/reglements", revision=2, channel="cash", amount=6000, paid_on=today,
+                                       reference="CAISSE-TEST", evidence="Reçu fictif").status_code, 200)
+            with self.store.connect() as db:
+                payment_id = db.execute("SELECT id FROM supplier_payments WHERE bill_id = ?", (bill_id,)).fetchone()["id"]
+            payment_path = f"{path}/reglements/{payment_id}"
+            visa = self.visa(owner_visa.SUPPLIER_PAYMENT, opportunity=bill_id, draft=payment_id, version=3)
+            self.assertIn("Réglée", self.post(payment_path + "/comptabiliser", revision=3, **visa).text)
+            denied = self.visa(owner_visa.SUPPLIER_REVERSE, opportunity=bill_id, draft=bill_id, version=4)
+            self.assertEqual(self.post(path + "/annuler", revision=4, reason="Test", **denied).status_code, 409)
+            self.assertEqual(self.post(payment_path + "/corriger", revision=4, reason="Test").status_code, 403)
+            correction = self.visa(owner_visa.SUPPLIER_PAYMENT_REVERSE, opportunity=bill_id, draft=payment_id, version=4)
+            self.assertIn("6 000 F CFA", self.post(payment_path + "/corriger", revision=4, reason="Test", **correction).text)
+            cancel = self.visa(owner_visa.SUPPLIER_REVERSE, opportunity=bill_id, draft=bill_id, version=5)
+            self.assertIn("Annulée", self.post(path + "/annuler", revision=5, reason="Test", **cancel).text)
+        ledger = self.client.get(BOOKS, params={"vue": "balance", "start": today, "end": today})
+        self.assertIn("Déplacements", ledger.text)
+        self.assertIn("Caisse", ledger.text)
+        self.assertNotIn("Taxes sur achats à récupérer", ledger.text)

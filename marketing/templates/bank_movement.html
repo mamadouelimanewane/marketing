@@ -21,7 +21,7 @@
   <section class="panel">
     {% if movement.match_id %}
     <h2>{{ 'Règlement corrigé après rapprochement' if movement.payment_reversed_at else 'Mouvement rapproché' }}</h2>
-    <p><a href="/facturation/{{ movement.bill_id }}">Ouvrir la facture du règlement {{ movement.reconciled_reference }}</a></p>
+    <p><a href="{{ bill_base }}/{{ movement.bill_id }}">Ouvrir la pièce du règlement {{ movement.reconciled_reference }}</a></p>
     <form method="post" action="{{ base }}/mouvements/{{ movement.id }}/delier" data-visa="{{ visa_unmatch }}"
           data-opportunity="{{ movement.id }}" data-draft="{{ movement.match_id }}">
       <input type="hidden" name="token" value="{{ csrf }}">
@@ -32,20 +32,18 @@
     </form>
     {% else %}
     <h2>Virements à vérifier</h2>
-    {% if movement.amount < 0 %}
-    <p>Ce débit reste à examiner. Le rapprochement porte sur les virements reçus et déjà consignés.</p>
-    {% elif not proposals %}
-    <p>Aucun règlement consigné ne correspond à la référence ou au montant sur les {{ date_gap }} jours autour du mouvement.</p>
+    {% if not proposals %}
+    <p>{% if movement.amount < 0 %}Ce débit reste à examiner. {% endif %}Aucun règlement consigné ne correspond à la référence ou au montant sur les {{ date_gap }} jours autour du mouvement.</p>
     {% else %}
     <p>Un rapprochement exige le même montant, une date à {{ date_gap }} jours près et votre <a href="/visa">visa personnel</a>. Vérifiez la référence avant de confirmer.</p>
     <ul class="items">
       {% for item in proposals %}
       <li>
         <strong>{{ xof(item.amount) }} · {{ item.reference }}</strong>
-        <p><a href="/facturation/{{ item.bill_id }}">{{ item.invoice_ref }} · {{ item.organization }}</a><br>
+        <p><a href="{{ bill_base }}/{{ item.bill_id }}">{{ item.invoice_ref }} · {{ item.organization }}</a><br>
         {{ item.product_name }} · {{ item.received_on }}</p>
         {% if item.prior_match %}<p>Ce règlement est déjà rapproché.</p>
-        {% elif item.amount != movement.amount %}<p>Écart de montant de {{ xof((item.amount - movement.amount)|abs) }}.</p>
+        {% elif item.amount != movement.amount|abs %}<p>Écart de montant de {{ xof((item.amount - (movement.amount|abs))|abs) }}.</p>
         {% elif not item.compatible %}<p>Date hors de la fenêtre de {{ date_gap }} jours.</p>
         {% else %}
         <p>{{ 'Référence concordante.' if item.same_reference else 'Montant et date compatibles. Référence à vérifier.' }}</p>

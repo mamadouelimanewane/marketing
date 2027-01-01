@@ -6,9 +6,9 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import Response
 
 from . import billing, owner_visa
-from .accounting_journal import ACCOUNTS, journal_entries
+from .accounting_journal import ACCOUNTS, entries_for
 from .billing_followup import xof
-from .billing_reports import Mode, Scope, csv_data, read_report, report_scope, snapshot_for
+from .billing_reports import Mode, Scope, csv_data, report_scope, snapshot_for
 
 
 BASE = "/facturation/livres"
@@ -20,7 +20,7 @@ BALANCE_COLUMNS = ("ouverture_debit", "ouverture_credit", "mouvements_debit", "m
 
 
 def books(db, scope):
-    entries = journal_entries(read_report(db, Scope(scope.mode, scope.product, date.min, scope.end)))
+    entries = entries_for(db, Scope(scope.mode, scope.product, date.min, scope.end))
     start = scope.start.isoformat()
     accounts = {}
     period = []

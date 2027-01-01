@@ -11,7 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import Response
 
-from . import accounting_periods, owner_visa
+from . import accounting_periods, owner_visa, supplier_store as suppliers
 from .accounting_books import BALANCE_COLUMNS
 from .accounting_journal import ACCOUNTS
 from .bank_reconciliation import BankMode
@@ -24,13 +24,17 @@ View = Literal["bilan", "resultat", "tresorerie"]
 VIEWS = {"bilan": "Bilan", "resultat": "Compte de résultat", "tresorerie": "Tableau de trésorerie"}
 ENVIRONMENTS = {"real": "REEL", "bank": "SIMULATION_BANQUE"}
 BALANCE_FIELDS = ("environnement", "date_debut", "date_fin", "compte", *BALANCE_COLUMNS, "devise")
-CASH_ACCOUNTS = ("bank", "mobile")
+CASH_ACCOUNTS = ("bank", "mobile", "cash")
+EXPENSE_ACCOUNTS = tuple(f"expense_{key}" for key in suppliers.CATEGORIES)
 BALANCE_POSITIONS = {
     "clients": ("Créances clients", "Soldes créditeurs des clients"),
     "taxes": ("Taxes à récupérer", "Taxes facturées à reverser"),
     "bank": ("Banque", "Découverts bancaires"),
     "mobile": ("Paiements mobiles", "Soldes créditeurs des comptes mobiles"),
     "other": ("Règlements à classer", "Dettes sur règlements à classer"),
+    "cash": ("Caisse", "Caisse créditrice à vérifier"),
+    "suppliers": ("Soldes débiteurs des fournisseurs", "Dettes fournisseurs"),
+    "tax_recoverable": ("Taxes sur achats à récupérer", "Solde créditeur des taxes sur achats"),
 }
 
 
@@ -45,7 +49,7 @@ class Balance:
 def recorded_balance(content, mode, month):
     """Accept the balance CSV saved by current and older monthly closures."""
     start, end = accounting_periods.month_bounds(month)
-    keys = {ACCOUNTS[key]: key for key in ("services", *BALANCE_POSITIONS)}
+    keys = {ACCOUNTS[key]: key for key in ("services", *BALANCE_POSITIONS, *EXPENSE_ACCOUNTS)}
     balances = {}
     try:
         with ZipFile(BytesIO(content)) as archive:
@@ -80,9 +84,12 @@ def recorded_balance(content, mode, month):
 
 
 def financial_statements(balances):
-    accounts = {key: balances.get(key, Balance()) for key in ("services", *BALANCE_POSITIONS)}
+    accounts = {key: balances.get(key, Balance()) for key in ("services", *BALANCE_POSITIONS, *EXPENSE_ACCOUNTS)}
     services = accounts["services"]
     revenue = services.credit - services.debit
+    charges = [(ACCOUNTS[key], accounts[key].debit - accounts[key].credit) for key in EXPENSE_ACCOUNTS]
+    total_charges = sum(amount for _, amount in charges)
+    result = revenue - total_charges
     balancesheet = []
     assets = 0
     liabilities = 0
@@ -94,17 +101,18 @@ def financial_statements(balances):
         elif closing < 0:
             balancesheet.append(("Dettes", debt, -closing))
             liabilities -= closing
-    previous_result = -services.opening
+    previous_result = -services.opening - sum(accounts[key].opening for key in EXPENSE_ACCOUNTS)
     balancesheet.extend([
         ("Résultats cumulés", "Résultat cumulé avant la période", previous_result),
-        ("Résultats cumulés", "Résultat de la période", revenue),
+        ("Résultats cumulés", "Résultat de la période", result),
         ("Totaux", "Total actif", assets),
-        ("Totaux", "Total passif et résultat", liabilities + previous_result + revenue),
+        ("Totaux", "Total passif et résultat", liabilities + previous_result + result),
     ])
     income = [
         ("Produits", "Abonnements comptabilisés hors taxes", revenue),
-        ("Charges", "Charges enregistrées dans le journal Torodo", 0),
-        ("Total", "Résultat de la période dans Torodo", revenue),
+        *(("Charges", name, amount) for name, amount in charges if amount),
+        ("Charges", "Total des charges comptabilisées", total_charges),
+        ("Total", "Résultat de la période dans Torodo", result),
     ]
     cash = [accounts[key] for key in CASH_ACCOUNTS]
     opening = sum(item.opening for item in cash)
@@ -113,13 +121,13 @@ def financial_statements(balances):
     ending = sum(item.closing for item in cash)
     treasury = [
         ("Soldes", "Trésorerie comptabilisée à l’ouverture", opening),
-        ("Mouvements", "Entrées comptabilisées en banque et sur les comptes mobiles", incoming),
+        ("Mouvements", "Entrées comptabilisées en banque, sur les comptes mobiles et en caisse", incoming),
         ("Mouvements", "Sorties et corrections dans les comptes de trésorerie", -outgoing),
         ("Totaux", "Variation nette de trésorerie", incoming - outgoing),
         ("Totaux", "Trésorerie comptabilisée à la clôture", ending),
     ]
     return {"bilan": balancesheet, "resultat": income, "tresorerie": treasury,
-            "revenue": revenue, "assets": assets, "cash": ending}
+            "revenue": revenue, "result": result, "assets": assets, "cash": ending}
 
 
 def select_closures(db, mode):
@@ -139,7 +147,7 @@ def build_export(closure, mode, statements, bank_gap):
     files["source.csv"] = csv_data(("environnement", "mois", "id_cloture", "cloture_le",
                                   "ecart_releves_journal_xof", "perimetre"), ((
         ENVIRONMENTS[mode], closure["month"], closure["id"], closure["closed_at"], bank_gap,
-        "Écritures des abonnements et règlements de la clôture Torodo",
+        "Écritures de ventes, achats et trésorerie de la clôture Torodo",
     ),))
     contents = zip_files(files)
     digest = hashlib.sha256(closure["digest"].encode("ascii") + b"\0" + contents).hexdigest()

@@ -8,7 +8,7 @@ import re
 
 from fastapi import HTTPException
 
-from . import billing
+from . import billing, supplier_store as suppliers
 from .accounting_periods import require_open_dates
 from .prospect_import import normalize
 from .sales_cycle import checked_text
@@ -63,6 +63,16 @@ SCHEMA = (
     """CREATE UNIQUE INDEX IF NOT EXISTS bank_match_movement ON bank_matches(movement_id) WHERE revoked_at IS NULL""",
     """CREATE UNIQUE INDEX IF NOT EXISTS bank_match_payment ON bank_matches(payment_id) WHERE revoked_at IS NULL""",
     """CREATE UNIQUE INDEX IF NOT EXISTS bank_match_simulated ON bank_matches(simulated_payment_id) WHERE revoked_at IS NULL""",
+    """CREATE TABLE IF NOT EXISTS bank_supplier_matches (
+        id INTEGER PRIMARY KEY,
+        movement_id INTEGER NOT NULL REFERENCES bank_movements(id),
+        payment_id INTEGER NOT NULL REFERENCES supplier_payments(id),
+        matched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        revoked_at TEXT,
+        reason TEXT
+    )""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS bank_supplier_movement ON bank_supplier_matches(movement_id) WHERE revoked_at IS NULL""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS bank_supplier_payment ON bank_supplier_matches(payment_id) WHERE revoked_at IS NULL""",
     """CREATE INDEX IF NOT EXISTS billing_bank_candidates ON billing_payments(channel, amount, received_on)
         WHERE reversed_at IS NULL""",
     """CREATE INDEX IF NOT EXISTS billing_sim_bank_candidates ON billing_simulated_receipts(channel, amount, received_on)
@@ -74,6 +84,7 @@ REQUIRED = {"identifiant", "date", "libelle", "devise"}
 
 def ensure_schema(db):
     billing.ensure_schema(db)
+    suppliers.ensure_schema(db)
     for statement in SCHEMA:
         db.execute(statement)
 

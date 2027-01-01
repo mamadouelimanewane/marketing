@@ -36,13 +36,16 @@ def newest_closure(db, mode):
 def statement_lines(db, scope):
     return db.execute("""
         SELECT m.id, m.account_id, m.booked_on, m.amount, m.label, m.reference, m.external_id,
-               COALESCE(p.id, s.id) AS payment_id, COALESCE(p.received_on, s.received_on) AS received_on,
-               SUBSTR(COALESCE(p.reversed_at, s.reversed_at), 1, 10) AS reversed_on
+               COALESCE(p.id, s.id, q.id) AS payment_id, COALESCE(p.received_on, s.received_on, q.paid_on) AS received_on,
+               CASE WHEN q.id IS NOT NULL THEN 'fournisseur' ELSE 'client' END AS origin,
+               SUBSTR(COALESCE(p.reversed_at, s.reversed_at, q.reversed_on), 1, 10) AS reversed_on
         FROM bank_movements m JOIN bank_accounts a ON a.id = m.account_id
         LEFT JOIN bank_matches n ON n.movement_id = m.id AND n.revoked_at IS NULL
         LEFT JOIN billing_payments p ON p.id = n.payment_id
         LEFT JOIN billing_simulated_receipts s ON s.id = n.simulated_payment_id
-        WHERE a.mode = ? AND (m.booked_on BETWEEN ? AND ? OR COALESCE(p.received_on, s.received_on) BETWEEN ? AND ?)
+        LEFT JOIN bank_supplier_matches u ON u.movement_id = m.id AND u.revoked_at IS NULL
+        LEFT JOIN supplier_payments q ON q.id = u.payment_id
+        WHERE a.mode = ? AND (m.booked_on BETWEEN ? AND ? OR COALESCE(p.received_on, s.received_on, q.paid_on) BETWEEN ? AND ?)
         ORDER BY m.booked_on, m.id
     """, (scope.mode, scope.start.isoformat(), scope.end.isoformat(),
           scope.start.isoformat(), scope.end.isoformat())).fetchall()
@@ -57,9 +60,10 @@ def bank_review(db, scope, month, journal):
         active = row["payment_id"] is not None and (not row["reversed_on"] or row["reversed_on"] > end)
         trace.append({"id": row["id"], "account": row["account_id"], "external_id": row["external_id"],
                       "day": row["booked_on"], "amount": row["amount"], "reference": row["reference"],
-                      "payment": row["payment_id"] if active else None, "received_on": row["received_on"] if active else ""})
+                      "payment": row["payment_id"] if active else None, "received_on": row["received_on"] if active else "",
+                      "origin": row["origin"] if active else ""})
         if active:
-            links[row["payment_id"]] = row
+            links[(row["origin"], row["payment_id"])] = row
         if not booked_here:
             continue
         by_account[row["account_id"]] = by_account.get(row["account_id"], 0) + row["amount"]
@@ -68,13 +72,14 @@ def bank_review(db, scope, month, journal):
             gaps.append({"label": row["label"], "ref": row["external_id"], "day": row["booked_on"], "issue": issue,
                          "amount": row["amount"], "href": f"/facturation/rapprochement/mouvements/{row['id']}"})
     ledger = 0
-    bank_entries = [item["source"] for item in journal if item["journal"] == "Trésorerie" and item["source"]["channel"] == "bank"]
-    for payment in bank_entries:
+    bank_entries = [item for item in journal if item["journal"] == "Trésorerie" and item["source"]["channel"] == "bank"]
+    for item in bank_entries:
+        payment = item["source"]
         ledger += payment["amount_signed"]
         if payment["reversed_on"] and payment["reversed_on"] <= end:
             if not payment["reversed_entry"] or payment["received_on"] >= start:
                 continue
-        bank_line = links.get(payment["payment_id"])
+        bank_line = links.get((item["origin"], payment["payment_id"]))
         if bank_line and start <= bank_line["booked_on"] <= end:
             continue
         if payment["reversed_entry"]:
@@ -82,7 +87,7 @@ def bank_review(db, scope, month, journal):
         else:
             issue = "Règlement sans mouvement rapproché" if not bank_line else "Écart de date entre journal et relevé"
         gaps.append({"label": payment["organization"], "ref": payment["transaction_ref"], "day": payment["movement_on"],
-                     "issue": issue, "amount": payment["amount_signed"], "href": f"/facturation/{payment['id']}"})
+                     "issue": issue, "amount": payment["amount_signed"], "href": item["href"]})
     controls = []
     prior_month = (scope.start - timedelta(days=1)).isoformat()[:7] if scope.start > date.min else ""
     for row in db.execute("""
@@ -157,9 +162,9 @@ def closing_archive(scope, month, accounts, journal, review):
             (item["day"], item["ref"], item["issue"], item["label"], item["amount"]) for item in bank["gaps"]
         )),
         "rapprochements.csv": csv_data(("id_compte", "id_mouvement", "identifiant_releve", "date_banque", "montant_xof",
-                                       "reference_bancaire", "id_reglement_actif", "date_reglement"), (
+                                       "reference_bancaire", "id_reglement_actif", "date_reglement", "origine"), (
             (item["account"], item["id"], item["external_id"], item["day"], item["amount"], item["reference"],
-             item["payment"], item["received_on"]) for item in bank["trace"]
+             item["payment"], item["received_on"], item["origin"]) for item in bank["trace"]
         )),
         "revue.csv": csv_data(("environnement", "mois", "net_releves_xof", "net_journal_banque_xof", "ecart_xof", "note"),
                              ((scope.environment, month, bank["imported"], bank["ledger"], bank["delta"], review["note"]),)),

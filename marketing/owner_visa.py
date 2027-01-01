@@ -38,9 +38,14 @@ CLOSE_MONTH = "billing:close-month"
 REOPEN_MONTH = "billing:reopen-month"
 CLOSURE_EXPORT = "billing:closure-export"
 STATEMENTS_EXPORT = "billing:statements-export"
+SUPPLIER_POST = "billing:supplier-post"
+SUPPLIER_REVERSE = "billing:supplier-reverse"
+SUPPLIER_PAYMENT = "billing:supplier-payment"
+SUPPLIER_PAYMENT_REVERSE = "billing:supplier-payment-reverse"
 SNAPSHOT_PURPOSES = {BILLING_EXPORT, JOURNAL_EXPORT, BOOKS_EXPORT, CLOSE_MONTH, CLOSURE_EXPORT, STATEMENTS_EXPORT}
 PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open",
-            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BANK_MATCH, BANK_UNMATCH, REOPEN_MONTH}
+            CONTRACT_SIGNATURE, RECEIPT_EXPORT, REMINDER_EXPORT, BANK_MATCH, BANK_UNMATCH, REOPEN_MONTH,
+            SUPPLIER_POST, SUPPLIER_REVERSE, SUPPLIER_PAYMENT, SUPPLIER_PAYMENT_REVERSE}
 SETUP = "register"
 TTL = 120
 REQUIRED = UserVerificationRequirement.REQUIRED

@@ -70,7 +70,7 @@
         <tbody>
           {% for account, row in rows %}
           <tr><td data-label="Compte / date">{{ account.name }}<br>{{ row.entry.day }}</td>
-            <td data-label="Pièce"><a href="/facturation/{{ row.entry.source.id }}">{{ row.entry.piece }}</a><br>{{ row.entry.label }}</td>
+            <td data-label="Pièce"><a href="{{ row.entry.href }}">{{ row.entry.piece }}</a><br>{{ row.entry.label }}</td>
             <td data-label="Débit">{{ xof(row.debit) }}</td><td data-label="Crédit">{{ xof(row.credit) }}</td>
             <td data-label="Solde après ligne">{{ xof(row.running|abs) }}{% if row.running %} {{ 'D' if row.running > 0 else 'C' }}{% endif %}</td>
           </tr>

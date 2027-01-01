@@ -156,9 +156,15 @@ Le visa fige un dossier ZIP avec le journal, le grand livre, la balance et les c
 
 ## Bilan, compte de résultat et tableau de trésorerie
 
-Dans **Facturation → États financiers**, choisissez un mois visé dans l’espace réel ou fictif. Les trois états de gestion reprennent la balance archivée du mois et couvrent les écritures de facturation et de règlement de Torodo. Le bilan reprend les soldes de fin et distingue le résultat antérieur du résultat du mois. Le compte de résultat reprend les produits d’abonnement HT. Le tableau de trésorerie reprend les soldes d’ouverture et de clôture de la banque et des comptes mobiles, ainsi que les mouvements de la période. L’écart avec les relevés apparaît séparément.
+Dans **Facturation → États financiers**, choisissez un mois visé dans l’espace réel ou fictif. Les trois états de gestion reprennent la balance archivée du mois. Le bilan distingue les créances, les dettes fournisseurs et les soldes de trésorerie. Le compte de résultat déduit les charges comptabilisées des produits d’abonnement HT. Le tableau de trésorerie reprend les soldes et mouvements de la banque, des comptes mobiles et de la caisse. L’écart avec les relevés apparaît séparément.
 
 Le ZIP regroupe les trois CSV et la référence de leur clôture. Chaque téléchargement demande le visa lié à la version active. La réouverture du mois retire cette version de la consultation et de l’export. Le référentiel des états statutaires dans l’espace OHADA est documenté dans l’AUDCIF et le SYSCOHADA révisé. [Documentation officielle de l’OHADA](https://www.ohada.org/acte-uniforme-relatif-au-droit-comptable-et-a-linformation-financiere-audcif/)
+
+## Dépenses et factures fournisseurs
+
+Dans **Facturation → Dépenses et fournisseurs**, préparez une facture reçue ou une dépense avec sa référence de justificatif, son produit et sa catégorie. La référence est unique par fournisseur et par espace. Renseignez le montant en XOF et le traitement de la taxe confirmé. Le visa de la pièce comptabilise la charge et la dette. Les brouillons ne figurent pas dans les états.
+
+Consignez chaque règlement déjà effectué, même partiel, avec son canal et sa preuve. Le visa du règlement réduit le reste dû et comptabilise la sortie. Pour un virement, un débit du relevé peut être rapproché de l’écriture fournisseur correspondante. Les corrections conservent l’écriture d’origine et demandent un visa personnel. Les états affichent la dépense et la dette après la clôture visée du mois concerné. Le module ne transmet ni paiement ni message.
 
 ## Préparer et valider un courriel
 

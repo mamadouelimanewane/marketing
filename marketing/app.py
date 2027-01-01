@@ -37,6 +37,7 @@ from .sales_cycle import routes as sales_cycle_routes
 from .scanner import scan, ScanError
 from .source_files import routes as source_file_routes
 from .storage import Storage
+from .supplier_expenses import routes as supplier_expense_routes
 from .strategy import routes as strategy_routes
 from .vault import routes as vault_routes
 from .wave_test import routes as wave_test_routes
@@ -93,6 +94,7 @@ def create_app(database: Path | None = None, *, store=None, allowed_hosts=("loca
     app.include_router(accounting_closing_routes(store, render, require_csrf))
     app.include_router(accounting_journal_routes(store, render, require_csrf))
     app.include_router(accounting_statements_routes(store, render, require_csrf))
+    app.include_router(supplier_expense_routes(store, render, require_csrf))
     app.include_router(bank_reconciliation_routes(store, render, require_csrf))
     app.include_router(billing_report_routes(store, render, require_csrf))
     app.include_router(billing_routes(store, render, require_csrf))

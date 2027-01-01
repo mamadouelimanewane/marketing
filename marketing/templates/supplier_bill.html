@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ bill.reference if bill else 'Nouvelle pièce fournisseur' }} · Torodo{% endblock %}
+{% block head %}{% if bill %}<script src="/static/owner-visa.js?v=2" defer></script>{% endif %}{% endblock %}
+{% macro revision_fields(bill) %}
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ bill.revision }}">
+  <input type="hidden" name="version_id" value="{{ bill.revision }}">
+{% endmacro %}
+{% block content %}
+<a class="back" href="{{ base }}?mode={{ mode }}&amp;product={{ product }}">← Dépenses et fournisseurs</a>
+<div class="page-heading">
+  <h1>{{ bill.supplier ~ ' · ' ~ bill.reference if bill else 'Nouvelle pièce fournisseur' }}</h1>
+  {% if bill %}<p class="page-intro">{{ kinds[bill.kind] }} · {{ bill.product_name }} · {{ bill.status }}{% if bill.overdue %} · Échue{% endif %}</p>{% endif %}
+</div>
+{% if mode == 'bank' %}<p class="status-banner">Simulation bancaire · Données fictives.</p>{% endif %}
+<div class="stack">
+  {% if bill %}
+  <section class="panel">
+    <h2>Pièce et solde</h2>
+    <dl>
+      <dt>Libellé</dt><dd>{{ bill.label }} · {{ categories[bill.category] }}</dd>
+      <dt>Date et échéance</dt><dd>{{ bill.invoice_on }} · {{ bill.due_on }}</dd>
+      <dt>Justificatif</dt><dd>{{ bill.evidence }}</dd>
+      <dt>Montant avant taxe</dt><dd>{{ xof(bill.subtotal) }}</dd>
+      <dt>Taxe saisie</dt><dd>{{ xof(bill.tax) }}{% if bill.tax %} · {{ 'À récupérer' if bill.tax_handling == 'recoverable' else 'Incluse dans la charge' }}{% endif %}</dd>
+      <dt>Total de la pièce</dt><dd>{{ xof(bill.total) }}</dd>
+      {% if bill.posted_at %}
+      <dt>Règlements comptabilisés</dt><dd>{{ xof(bill.paid) }}</dd>
+      <dt>Reste à payer</dt><dd><strong>{{ xof(bill.balance) }}</strong></dd>
+      <dt>Visa comptable</dt><dd>{{ bill.posted_at[:10] }}</dd>
+      {% endif %}
+      {% if bill.reversed_on %}<dt>Annulation comptable</dt><dd>{{ bill.reversed_on }} · {{ bill.reversal_reason }}</dd>{% endif %}
+    </dl>
+    {% if not bill.posted_at %}
+    <form method="post" action="{{ base }}/{{ bill.id }}/comptabiliser" data-visa="{{ post_action }}"
+          data-opportunity="{{ bill.id }}" data-draft="{{ bill.id }}">
+      {{ revision_fields(bill) }}
+      <button>Viser et comptabiliser la pièce</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if not bill or not bill.posted_at %}
+  <section class="panel">
+    <h2>{{ 'Modifier le brouillon' if bill else 'Préparer le brouillon' }}</h2>
+    <form method="post" action="{{ base ~ '/' ~ bill.id ~ '/brouillon' if bill else base }}">
+      {% if bill %}{{ revision_fields(bill) }}{% else %}
+      <input type="hidden" name="token" value="{{ csrf }}"><input type="hidden" name="mode" value="{{ mode }}">
+      {% endif %}
+      <div class="form-grid">
+        <div><label for="expense-product">Produit</label><select id="expense-product" name="product" required>
+          <option value="">Sélectionner</option>
+          {% for item in products %}<option value="{{ item.id }}"{% if item.id == product %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+        </select></div>
+        <div><label for="expense-kind">Type de pièce</label><select id="expense-kind" name="kind">
+          {% for key, label in kinds.items() %}<option value="{{ key }}"{% if bill and key == bill.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+        <div><label for="expense-supplier">Fournisseur ou bénéficiaire</label>
+          <input id="expense-supplier" name="supplier" value="{{ bill.supplier if bill else '' }}" maxlength="150" required></div>
+        <div><label for="expense-ref">Numéro de facture ou de justificatif</label>
+          <input id="expense-ref" name="reference" value="{{ bill.reference if bill else '' }}" maxlength="150" required></div>
+        <div><label for="expense-day">Date de la pièce</label>
+          <input id="expense-day" name="invoice_on" type="date" value="{{ bill.invoice_on if bill else today }}" max="{{ today }}" required></div>
+        <div><label for="expense-due">Échéance</label>
+          <input id="expense-due" name="due_on" type="date" value="{{ bill.due_on if bill else today }}" required></div>
+        <div><label for="expense-category">Catégorie</label><select id="expense-category" name="category" required>
+          <option value="">Sélectionner</option>
+          {% for key, label in categories.items() %}<option value="{{ key }}"{% if bill and key == bill.category %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+        <div><label for="expense-label">Libellé</label>
+          <input id="expense-label" name="label" value="{{ bill.label if bill else '' }}" maxlength="300" required></div>
+        <div><label for="expense-subtotal">Montant avant taxe en F CFA</label>
+          <input id="expense-subtotal" name="subtotal" type="number" min="0" step="1" value="{{ bill.subtotal if bill else '' }}" required></div>
+        <div><label for="expense-tax">Taxe en F CFA</label>
+          <input id="expense-tax" name="tax" type="number" min="0" step="1" value="{{ bill.tax if bill else 0 }}" required></div>
+      </div>
+      <label for="expense-tax-handling">Traitement de la taxe confirmée</label>
+      <select id="expense-tax-handling" name="tax_handling">
+        <option value="cost">Incluse dans la charge</option>
+        <option value="recoverable"{% if bill and bill.tax_handling == 'recoverable' %} selected{% endif %}>À récupérer</option>
+      </select>
+      <label for="expense-evidence">Référence du justificatif</label>
+      <textarea id="expense-evidence" name="evidence" rows="2" maxlength="800" required>{{ bill.evidence if bill else '' }}</textarea>
+      <button class="secondary">Enregistrer le brouillon</button>
+    </form>
+  </section>
+  {% endif %}
+  {% if bill and bill.posted_at %}
+  <section class="panel">
+    <h2>Règlements fournisseurs</h2>
+    {% if payments %}
+    <ul class="items">{% for payment in payments %}
+      {% set payment_path = base ~ '/' ~ bill.id ~ '/reglements/' ~ payment.id %}
+      <li><strong>{{ xof(payment.amount) }} · {{ channels[payment.channel] }} · {{ payment.reference }}</strong>
+        <p>{{ payment.paid_on }} · {{ payment.evidence }}</p>
+        {% if payment.reversed_on %}<p class="muted">Corrigé le {{ payment.reversed_on }} · {{ payment.reversal_reason }}</p>
+        {% elif not payment.posted_at %}
+        <p>Brouillon de règlement à viser.</p>
+        <div class="inline-links">
+          <form method="post" action="{{ payment_path }}/comptabiliser" data-visa="{{ pay_action }}"
+                data-opportunity="{{ bill.id }}" data-draft="{{ payment.id }}">
+            {{ revision_fields(bill) }}<button>Viser et comptabiliser le règlement</button>
+          </form>
+          <form method="post" action="{{ payment_path }}/retirer">
+            {{ revision_fields(bill) }}<button class="secondary">Retirer le brouillon</button>
+          </form>
+        </div>
+        {% else %}
+        <p>Comptabilisé le {{ payment.posted_at[:10] }}.</p>
+        {% if not bill.reversed_on %}
+        <details class="choice-disclosure"><summary>Corriger l’écriture de règlement</summary>
+          <form method="post" action="{{ payment_path }}/corriger" data-visa="{{ pay_reverse_action }}"
+                data-opportunity="{{ bill.id }}" data-draft="{{ payment.id }}">
+            {{ revision_fields(bill) }}
+            <label for="supplier-payment-reason-{{ payment.id }}">Motif de correction</label>
+            <input id="supplier-payment-reason-{{ payment.id }}" name="reason" maxlength="600" required>
+            <button class="secondary">Viser la correction comptable</button>
+          </form>
+        </details>
+        {% endif %}
+        {% endif %}
+      </li>{% endfor %}</ul>
+    {% else %}<p>Aucun règlement consigné.</p>{% endif %}
+    {% if not bill.reversed_on and bill.balance > 0 %}
+    <h3>Consigner un règlement déjà effectué</h3>
+    <form method="post" action="{{ base }}/{{ bill.id }}/reglements">
+      {{ revision_fields(bill) }}
+      <div class="form-grid">
+        <div><label for="expense-paid-value">Montant en F CFA</label><input id="expense-paid-value" name="amount" type="number" min="1" max="{{ bill.balance }}" step="1" required></div>
+        <div><label for="expense-paid-date">Date du règlement</label><input id="expense-paid-date" name="paid_on" type="date" value="{{ today }}" min="{{ bill.invoice_on }}" max="{{ today }}" required></div>
+        <div><label for="expense-paid-channel">Canal</label><select id="expense-paid-channel" name="channel">
+          {% for key, title in channels.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}
+        </select></div>
+        <div><label for="expense-paid-ref">Référence de règlement</label><input id="expense-paid-ref" name="reference" maxlength="150" required></div>
+      </div>
+      <label for="expense-paid-proof">Justificatif du règlement</label>
+      <input id="expense-paid-proof" name="evidence" maxlength="800" required>
+      <button class="secondary">Préparer l’écriture de règlement</button>
+    </form>
+    {% endif %}
+  </section>
+  {% if not bill.reversed_on and not bill.paid and not pending %}
+  <details class="panel choice-disclosure"><summary>Annuler la pièce par une écriture de correction</summary>
+    <form method="post" action="{{ base }}/{{ bill.id }}/annuler" data-visa="{{ reverse_action }}"
+          data-opportunity="{{ bill.id }}" data-draft="{{ bill.id }}">
+      {{ revision_fields(bill) }}
+      <label for="supplier-reason">Motif d’annulation</label><input id="supplier-reason" name="reason" maxlength="600" required>
+      <button class="secondary">Viser l’annulation comptable</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+  {% if bill %}<p data-visa-status class="muted" role="status"></p>{% endif %}
+</div>
+{% endblock %}

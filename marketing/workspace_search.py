@@ -33,6 +33,7 @@ FEATURES = (
     ("Consulter la balance", "/facturation/livres?vue=balance", "Soldes et mouvements au débit et au crédit.", "balance comptable ouverture cloture"),
     ("Préparer la clôture mensuelle", "/facturation/cloture", "Contrôles de la balance, écarts bancaires et visa.", "cloture mensuelle periode controle ecart banque"),
     ("Consulter les états financiers", "/facturation/etats", "Bilan, résultat et trésorerie des mois clôturés.", "bilan compte resultat tableau flux tresorerie etats financiers"),
+    ("Suivre les dépenses et fournisseurs", "/facturation/fournisseurs", "Factures, dettes et règlements fournisseurs.", "achat depense charge fournisseur dette paiement"),
     ("Rapprocher un relevé bancaire", "/facturation/rapprochement", "Import CSV, contrôle des virements et écarts.", "banque rapprochement bancaire releve import csv"),
     ("Tester Wave Checkout", "/paiements/wave-test", "Notifications fictives et rapprochement des règlements.", "wave mobile money paiement partiel simulation"),
     ("Planifier la facturation récurrente", "/abonnements", "Brouillons des abonnements actifs.", "facturation recurrente prelevement echeance mensuel annuel"),
@@ -42,6 +43,7 @@ FEATURES = (
 )
 SCOPED_FEATURES = {"/agents", "/entreprises", "/offres", "/crm", "/campaigns", "/demos",
                    "/assistant", "/profiles", "/contrats", "/abonnements", "/facturation", "/facturation/encaissements", "/facturation/journal", "/facturation/livres",
+                   "/facturation/fournisseurs",
                    "/mise-en-service", "/justificatifs"}
 STOP_WORDS = {"a", "au", "aux", "comment", "d", "de", "des", "du", "en", "et", "faire", "je",
               "l", "la", "le", "les", "mon", "ou", "pour", "sur", "un", "une", "veux"}

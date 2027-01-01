@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
 
 from . import bank_statements as statements
-from . import owner_visa
+from . import owner_visa, supplier_store as suppliers
 from .accounting_periods import require_open_dates
 from .billing import BANK_SAMPLE_KEY
 from .billing_followup import xof
@@ -25,12 +25,14 @@ MOVEMENT_JOINS = """
     LEFT JOIN bank_matches n ON n.movement_id = m.id AND n.revoked_at IS NULL
     LEFT JOIN billing_payments p ON p.id = n.payment_id
     LEFT JOIN billing_simulated_receipts s ON s.id = n.simulated_payment_id
+    LEFT JOIN bank_supplier_matches u ON u.movement_id = m.id AND u.revoked_at IS NULL
+    LEFT JOIN supplier_payments q ON q.id = u.payment_id
 """
 MOVEMENTS = """
     SELECT m.*, a.label AS account, a.mode, i.filename, i.imported_at,
-           n.id AS match_id, COALESCE(p.bill_id, s.bill_id) AS bill_id,
-           COALESCE(p.reference, s.reference) AS reconciled_reference,
-           COALESCE(p.reversed_at, s.reversed_at) AS payment_reversed_at
+           COALESCE(n.id, u.id) AS match_id, COALESCE(p.bill_id, s.bill_id, q.bill_id) AS bill_id,
+           COALESCE(p.reference, s.reference, q.reference) AS reconciled_reference,
+           COALESCE(p.reversed_at, s.reversed_at, q.reversed_on) AS payment_reversed_at
 """ + MOVEMENT_JOINS
 
 
@@ -43,35 +45,47 @@ def movement_for(db, movement_id):
 
 
 def candidates(db, movement, *, payment_id=None):
-    if movement["match_id"] or movement["amount"] < 0:
+    if movement["match_id"]:
         return []
-    if movement["mode"] == "bank":
+    payables = movement["amount"] < 0
+    amount = abs(movement["amount"])
+    if payables:
+        ledger = "supplier_payments p JOIN supplier_bills b ON b.id = p.bill_id JOIN products k ON k.id = b.product_id"
+        match_table, match_column = "bank_supplier_matches", "payment_id"
+        invoice, company, product, paid_on = "b.reference", "b.supplier", "k.name", "p.paid_on"
+        condition = "p.posted_at IS NOT NULL AND p.reversed_on IS NULL AND b.mode = ? AND b.reversed_on IS NULL"
+        scope = (movement["mode"],)
+    elif movement["mode"] == "bank":
         table, match_column = "billing_simulated_receipts", "simulated_payment_id"
         invoice = "'SIMULATION-' || b.id"
-        join, condition = "", " AND b.mode = 'simulation' AND b.source_key = ?"
+        join, condition = "", "p.reversed_at IS NULL AND b.mode = 'simulation' AND b.source_key = ?"
         scope = (BANK_SAMPLE_KEY,)
     else:
         table, match_column = "billing_payments", "payment_id"
         invoice = "i.reference"
         join = "JOIN billing_issued_invoices i ON i.bill_id = b.id"
-        condition, scope = " AND b.mode = 'draft' AND b.subscription_id IS NOT NULL", ()
+        condition, scope = "p.reversed_at IS NULL AND b.mode = 'draft' AND b.subscription_id IS NOT NULL", ()
+    if not payables:
+        ledger = f"{table} p JOIN billing_drafts b ON b.id = p.bill_id {join}"
+        match_table = "bank_matches"
+        company, product, paid_on = "b.organization", "b.product_name", "p.received_on"
     day = date.fromisoformat(movement["booked_on"])
     from_day = date.fromordinal(max(1, day.toordinal() - MAX_DATE_GAP)).isoformat()
     to_day = date.fromordinal(min(date.max.toordinal(), day.toordinal() + MAX_DATE_GAP)).isoformat()
     rows = db.execute(f"""
-        SELECT p.id, p.bill_id, p.reference, p.amount, p.received_on, b.organization,
-               b.product_name, {invoice} AS invoice_ref, n.id AS prior_match,
+        SELECT p.id, p.bill_id, p.reference, p.amount, {paid_on} AS received_on, {company} AS organization,
+               {product} AS product_name, {invoice} AS invoice_ref, n.id AS prior_match,
                (p.reference_key = ? AND ? <> '') AS same_reference,
-               (p.amount = ? AND p.received_on BETWEEN ? AND ?) AS compatible
-        FROM {table} p JOIN billing_drafts b ON b.id = p.bill_id {join}
-        LEFT JOIN bank_matches n ON n.{match_column} = p.id AND n.revoked_at IS NULL
-        WHERE p.channel = 'bank' AND p.reversed_at IS NULL AND (? IS NULL OR p.id = ?) {condition}
-          AND ((? <> '' AND p.reference_key = ?) OR (p.amount = ? AND p.received_on BETWEEN ? AND ?))
-        ORDER BY compatible DESC, same_reference DESC, n.id IS NOT NULL, p.received_on DESC, p.id DESC
+               (p.amount = ? AND {paid_on} BETWEEN ? AND ?) AS compatible
+        FROM {ledger}
+        LEFT JOIN {match_table} n ON n.{match_column} = p.id AND n.revoked_at IS NULL
+        WHERE p.channel = 'bank' AND (? IS NULL OR p.id = ?) AND {condition}
+          AND ((? <> '' AND p.reference_key = ?) OR (p.amount = ? AND {paid_on} BETWEEN ? AND ?))
+        ORDER BY compatible DESC, same_reference DESC, n.id IS NOT NULL, {paid_on} DESC, p.id DESC
         LIMIT 21
-    """, (movement["reference_key"], movement["reference_key"], movement["amount"], from_day, to_day,
+    """, (movement["reference_key"], movement["reference_key"], amount, from_day, to_day,
           payment_id, payment_id, *scope, movement["reference_key"], movement["reference_key"],
-          movement["amount"], from_day, to_day)).fetchall()
+          amount, from_day, to_day)).fetchall()
     return rows
 
 
@@ -95,13 +109,13 @@ def routes(store, render, require_csrf):
             batch = db.execute("SELECT * FROM bank_imports WHERE id = ? AND account_id = ?", (lot, selected)).fetchone()
             rows = db.execute(MOVEMENTS + """
                 WHERE m.account_id = ? AND (
-                    ? = 'all' OR (? = 'open' AND (n.id IS NULL OR p.reversed_at IS NOT NULL OR s.reversed_at IS NOT NULL))
-                    OR (? = 'matched' AND n.id IS NOT NULL AND p.reversed_at IS NULL AND s.reversed_at IS NULL))
+                    ? = 'all' OR (? = 'open' AND (COALESCE(n.id, u.id) IS NULL OR COALESCE(p.reversed_at, s.reversed_at, q.reversed_on) IS NOT NULL))
+                    OR (? = 'matched' AND COALESCE(n.id, u.id) IS NOT NULL AND COALESCE(p.reversed_at, s.reversed_at, q.reversed_on) IS NULL))
                 ORDER BY m.booked_on DESC, m.id DESC LIMIT ? OFFSET ?
             """, (selected, statut, statut, statut, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)).fetchall()
             summary = db.execute("""
-                SELECT COUNT(*) AS total, COUNT(CASE WHEN n.id IS NOT NULL AND p.reversed_at IS NULL
-                    AND s.reversed_at IS NULL THEN 1 END) AS matched
+                SELECT COUNT(*) AS total, COUNT(CASE WHEN COALESCE(n.id, u.id) IS NOT NULL
+                    AND COALESCE(p.reversed_at, s.reversed_at, q.reversed_on) IS NULL THEN 1 END) AS matched
             """ + MOVEMENT_JOINS + " WHERE m.account_id = ?", (selected,)).fetchone()
         return render(request, "bank_reconciliation.html", {
             "base": BASE, "mode": mode, "accounts": accounts, "selected": selected, "page": page, "status": statut,
@@ -140,16 +154,24 @@ def routes(store, render, require_csrf):
             statements.ensure_schema(db)
             movement = movement_for(db, movement_id)
             proposals = candidates(db, movement)
-            history = db.execute("""
+            if movement["amount"] < 0:
+                history = db.execute("""
+                    SELECT n.id, n.matched_at, n.revoked_at, n.reason, s.reference
+                    FROM bank_supplier_matches n JOIN supplier_payments s ON s.id = n.payment_id
+                    WHERE n.movement_id = ? ORDER BY n.id DESC
+                """, (movement_id,)).fetchall()
+            else:
+                history = db.execute("""
                 SELECT n.id, n.matched_at, n.revoked_at, n.reason, COALESCE(p.reference, s.reference) AS reference
                 FROM bank_matches n LEFT JOIN billing_payments p ON p.id = n.payment_id
                 LEFT JOIN billing_simulated_receipts s ON s.id = n.simulated_payment_id
                 WHERE n.movement_id = ? ORDER BY n.id DESC
-            """, (movement_id,)).fetchall()
+                """, (movement_id,)).fetchall()
         return render(request, "bank_movement.html", {
             "base": BASE, "movement": movement, "proposals": proposals[:20], "more": len(proposals) > 20,
             "history": history, "xof": xof, "visa_match": owner_visa.BANK_MATCH,
             "visa_unmatch": owner_visa.BANK_UNMATCH, "date_gap": MAX_DATE_GAP,
+            "bill_base": suppliers.BASE if movement["amount"] < 0 else "/facturation",
         })
 
     @router.post("/mouvements/{movement_id}/rapprocher")
@@ -165,10 +187,13 @@ def routes(store, render, require_csrf):
             if not proposals or not proposals[0]["compatible"] or proposals[0]["prior_match"]:
                 raise HTTPException(409, "Ce règlement ne peut plus être rapproché. Vérifiez le montant, la date et les liens existants.")
             require_open_dates(db, movement["mode"], (movement["booked_on"], proposals[0]["received_on"]))
-            payment_ids = (None, payment) if movement["mode"] == "bank" else (payment, None)
-            db.execute("""
-                INSERT INTO bank_matches(movement_id, payment_id, simulated_payment_id) VALUES (?, ?, ?)
-            """, (movement_id, *payment_ids))
+            if movement["amount"] < 0:
+                db.execute("INSERT INTO bank_supplier_matches(movement_id, payment_id) VALUES (?, ?)", (movement_id, payment))
+            else:
+                payment_ids = (None, payment) if movement["mode"] == "bank" else (payment, None)
+                db.execute("""
+                    INSERT INTO bank_matches(movement_id, payment_id, simulated_payment_id) VALUES (?, ?, ?)
+                """, (movement_id, *payment_ids))
         return RedirectResponse(f"{BASE}/mouvements/{movement_id}", status_code=303)
 
     @router.post("/mouvements/{movement_id}/delier")
@@ -183,14 +208,22 @@ def routes(store, render, require_csrf):
             movement = movement_for(db, movement_id)
             if movement["match_id"] != match_id:
                 raise HTTPException(409, "Ce lien a déjà été retiré ou appartient à un autre mouvement.")
-            linked = db.execute("""
-                SELECT COALESCE(p.received_on, s.received_on) AS received_on FROM bank_matches n
-                LEFT JOIN billing_payments p ON p.id = n.payment_id
-                LEFT JOIN billing_simulated_receipts s ON s.id = n.simulated_payment_id WHERE n.id = ?
-            """, (match_id,)).fetchone()
+            if movement["amount"] < 0:
+                table = "bank_supplier_matches"
+                linked = db.execute("""
+                    SELECT p.paid_on AS received_on FROM bank_supplier_matches n
+                    JOIN supplier_payments p ON p.id = n.payment_id WHERE n.id = ?
+                """, (match_id,)).fetchone()
+            else:
+                table = "bank_matches"
+                linked = db.execute("""
+                    SELECT COALESCE(p.received_on, s.received_on) AS received_on FROM bank_matches n
+                    LEFT JOIN billing_payments p ON p.id = n.payment_id
+                    LEFT JOIN billing_simulated_receipts s ON s.id = n.simulated_payment_id WHERE n.id = ?
+                """, (match_id,)).fetchone()
             require_open_dates(db, movement["mode"], (movement["booked_on"], linked["received_on"]))
-            changed = db.execute("""
-                UPDATE bank_matches SET revoked_at = CURRENT_TIMESTAMP, reason = ?
+            changed = db.execute(f"""
+                UPDATE {table} SET revoked_at = CURRENT_TIMESTAMP, reason = ?
                 WHERE id = ? AND movement_id = ? AND revoked_at IS NULL
             """, (reason, match_id, movement_id))
             if changed.rowcount != 1:
