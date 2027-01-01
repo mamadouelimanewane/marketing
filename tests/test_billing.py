@@ -7,6 +7,7 @@ from unittest import TestCase
 from fastapi.testclient import TestClient
 
 from marketing.app import create_app
+from marketing.recurring import first_period_at_or_after, prepare_due_drafts
 from marketing.sales_cycle_store import create_subscriptions, ensure_schema
 from marketing.storage import Storage
 
@@ -135,3 +136,42 @@ class BillingTests(TestCase):
         self.assertEqual(self.post(f"{action}/{second}/annuler", reason="Autre motif").status_code, 409)
         self.assertEqual(self.post(action, **{**receipt, "reference": "BAOBAB-02", "amount": "35000",
                                              "evidence": "Justificatif fictif B"}).status_code, 409)
+
+
+    def test_active_recurrence_prepares_a_single_draft_and_skips_a_suspension(self):
+        _, subscription_id = self.signed_contract()
+        root = f"/abonnements/{subscription_id}/recurrence"
+        settings = {"revision": 0, "enabled": "true", "payment_days": 14}
+        self.assertEqual(self.post(root, **settings).status_code, 409)
+        self.assertEqual(self.post(f"/abonnements/{subscription_id}", revision=1, action="activate").status_code, 200)
+        self.assertEqual(self.post(root, **settings).status_code, 200)
+        with self.store.connect() as db:
+            first = date.fromisoformat(db.execute("SELECT next_on FROM billing_recurrences").fetchone()["next_on"])
+        self.assertEqual(prepare_due_drafts(self.store, today=first), 1)
+        self.assertEqual(prepare_due_drafts(self.store, today=first), 0)
+        with self.store.connect() as db:
+            invoice = db.execute("SELECT * FROM billing_drafts WHERE subscription_id = ?", (subscription_id,)).fetchone()
+            second = date.fromisoformat(db.execute("SELECT next_on FROM billing_recurrences").fetchone()["next_on"])
+            self.assertEqual(invoice["mode"], "draft")
+            self.assertIsNone(invoice["tax_amount"])
+            self.assertIsNone(invoice["simulated_on"])
+            self.assertEqual(invoice["subtotal"], 40000)
+            self.assertEqual(invoice["period_on"], first.isoformat())
+            self.assertEqual(invoice["due_on"], (first + timedelta(days=14)).isoformat())
+        calendar = self.client.get(f"/abonnements/{subscription_id}/facturation")
+        self.assertIn(f'/facturation/{invoice["id"]}', calendar.text)
+        self.assertEqual(self.post(f"/abonnements/{subscription_id}", revision=2, action="pause",
+                                   note="Suspension fictive").status_code, 200)
+        self.assertEqual(prepare_due_drafts(self.store, today=second), 0)
+        self.assertEqual(self.post(f"/abonnements/{subscription_id}", revision=3, action="resume").status_code, 200)
+        resumed = second + timedelta(days=2)
+        with self.store.connect() as db:
+            db.execute("UPDATE subscription_events SET created_at = ? WHERE action = 'resume'",
+                       (resumed.isoformat(),))
+        self.assertEqual(prepare_due_drafts(self.store, today=resumed), 0)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM billing_drafts").fetchone()[0], 1)
+            self.assertGreater(db.execute("SELECT next_on FROM billing_recurrences").fetchone()["next_on"],
+                               resumed.isoformat())
+        self.assertEqual(first_period_at_or_after({"starts_on": "2024-02-29", "cadence": "year", "ends_on": ""},
+                                                  "2028-02-01"), (4, "2028-02-29"))

@@ -12,7 +12,7 @@
 </head>
 {% set path = request.url.path %}
 {% set parts = path.split('/') %}
-{% set area = '/facturation' if 'facturation' in parts
+{% set area = '/facturation' if 'facturation' in parts or 'recurrence' in parts or parts[1] == 'paiements'
   else '/mise-en-service' if 'mise-en-service' in parts
   else '/justificatifs' if 'justificatifs' in parts
   else '/campaigns' if path.startswith('/crm/') and ('outreach' in parts or 'whatsapp' in parts)

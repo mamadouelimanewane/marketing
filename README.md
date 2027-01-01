@@ -118,6 +118,12 @@ Un contrat signé permet de préparer les lignes ponctuelles. Une période d’a
 
 Dans **Facturation → Simulations**, le scénario fictif Cabinet 360 permet de figer une échéance, consigner des règlements partiels, tester un solde et corriger une saisie. Les règlements du scénario appartiennent uniquement à l’espace de simulation. Le suivi est interne.
 
+## Programmer les brouillons récurrents et tester Wave
+
+Dans **Périodes de facturation → Facturation récurrente**, activez la préparation pour un abonnement actif et indiquez le délai de règlement. Le traitement planifié reprend les dates du contrat et conserve un brouillon par période. La suspension interrompt la préparation pendant la période suspendue, et la reprise utilise le prochain anniversaire prévu.
+
+Le **Simulateur Wave** de l’espace Facturation reproduit hors ligne des notifications Checkout signées. Il rapproche les montants fictifs selon la référence, la devise et l’identité de transaction et garde l’historique des rejets et répétitions. Aucun portefeuille ou identifiant marchand n’est requis. [Notifications Wave Checkout](https://docs.wave.com/webhook)
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.

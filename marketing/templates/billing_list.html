@@ -5,11 +5,16 @@
   <div><h1>Facturation</h1>
     <p class="page-intro">{{ 'Échéances et justificatifs fictifs pour tester le suivi des règlements.' if mode == 'simulation' else 'Préparation des montants et des échéances à partir des contrats et abonnements.' }}</p>
   </div>
-  {% if mode == 'simulation' and scenario_available %}
-    <form method="post" action="/facturation/simulation">
-      <input type="hidden" name="token" value="{{ csrf }}">
-      <button>Ouvrir le scénario fictif Cabinet 360</button>
-    </form>
+  {% if mode == 'simulation' %}
+    <div class="inline-links">
+      <a class="button-link" href="/paiements/wave-test">Simulateur Wave</a>
+      {% if scenario_available %}
+      <form method="post" action="/facturation/simulation">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <button class="secondary">Ouvrir le scénario fictif Cabinet 360</button>
+      </form>
+      {% endif %}
+    </div>
   {% elif mode == 'draft' %}
     <a class="button-link secondary" href="/contrats?product={{ product }}">Ouvrir les contrats</a>
   {% endif %}

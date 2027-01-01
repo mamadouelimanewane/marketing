@@ -8,7 +8,9 @@
     <h1>{{ 'Simulation' if bill.mode == 'simulation' else 'Brouillon de facture' }} · {{ bill.organization }}</h1>
     <p class="page-intro">{{ bill.product_name }} · {{ cadences[bill.cadence] }} · {{ states[bill.state] }}{% if bill.late %} · En retard{% endif %}</p>
   </div>
-  {% if bill.subscription_id %}
+  {% if wave_simulation %}
+    <a class="button-link" href="/paiements/wave-test">Ouvrir le simulateur Wave</a>
+  {% elif bill.subscription_id %}
     <a class="button-link secondary" href="/abonnements/{{ bill.subscription_id }}">Abonnement</a>
   {% elif bill.contract_id %}
     <a class="button-link secondary" href="/contrats/{{ bill.contract_id }}">Contrat</a>
@@ -74,7 +76,7 @@
         <p>{{ receipt.received_on }} · Réf. {{ receipt.reference }} · {{ receipt.evidence }}</p>
         {% if receipt.reversed_at %}
         <p class="muted">Corrigé le {{ receipt.reversed_at[:10] }} · {{ receipt.reversal_reason }}</p>
-        {% else %}
+        {% elif not wave_simulation %}
         <details class="choice-disclosure">
           <summary>Corriger cette saisie fictive</summary>
           <form method="post" action="/facturation/{{ bill.id }}/reglements-simules/{{ receipt.id }}/annuler">
@@ -89,7 +91,7 @@
       {% endfor %}
     </ul>
     {% else %}<p>Aucun règlement fictif consigné.</p>{% endif %}
-    {% if bill.balance > 0 %}
+    {% if bill.balance > 0 and not wave_simulation %}
     <h3>Ajouter un règlement fictif</h3>
     <form method="post" action="/facturation/{{ bill.id }}/reglements-simules">
       <input type="hidden" name="token" value="{{ csrf }}">

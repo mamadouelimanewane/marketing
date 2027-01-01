@@ -61,6 +61,7 @@ STATES = {"prepared": "Brouillon", "testing": "Simulation à lancer", "unpaid": 
           "partial": "Partiellement réglée", "paid": "Soldée"}
 MAX_MONEY = 60_000_000_000_000
 SAMPLE_KEY = "simulation:cabinet360:pilot-v1"
+WAVE_SAMPLE_KEY = "simulation:cabinet360:wave-v1"
 BILLS = """
     SELECT b.*, COALESCE(r.paid, 0) AS paid
     FROM billing_drafts b
@@ -110,7 +111,11 @@ def bill_for(db, bill_id):
     return describe(row, date.today().isoformat())
 
 
-def prepare_draft(db, contract, cadence, period_on, subscription=None):
+def recurring_source(subscription_id, period_on):
+    return f"subscription:{subscription_id}:{period_on}"
+
+
+def prepare_draft(db, contract, cadence, period_on, subscription=None, *, planned_on=None, payment_days=30):
     if not contract["signature_on"]:
         raise HTTPException(409, "Consignez d’abord la signature du contrat.")
     version = version_for(db, contract["opportunity_id"], contract["quote_version_id"])
@@ -118,11 +123,11 @@ def prepare_draft(db, contract, cadence, period_on, subscription=None):
     if not selected:
         raise HTTPException(409, "Le devis lié au contrat ne contient pas de ligne pour cette période.")
     subscription_id = subscription["id"] if subscription else None
-    source_key = f"subscription:{subscription_id}:{period_on}" if subscription else f"contract:{contract['id']}:once"
+    source_key = recurring_source(subscription_id, period_on) if subscription else f"contract:{contract['id']}:once"
     existing = db.execute("SELECT id FROM billing_drafts WHERE source_key = ?", (source_key,)).fetchone()
     if existing:
         return existing["id"]
-    planned = date.today()
+    planned = planned_on or date.today()
     bill_id = db.execute("""
         INSERT INTO billing_drafts(product_id, contract_id, subscription_id, mode, source_key, organization,
             product_name, currency, cadence, period_on, lines, subtotal, planned_on, due_on, tax_basis, note)
@@ -130,7 +135,7 @@ def prepare_draft(db, contract, cadence, period_on, subscription=None):
     """, (contract["product_id"], contract["id"], subscription_id, source_key, version["organization"],
           version["product_name"], version["currency"], cadence, period_on, json.dumps(selected, ensure_ascii=False),
           sum(line["quantity"] * line["unit_price"] for line in selected),
-          planned.isoformat(), (planned + timedelta(days=30)).isoformat())).lastrowid
+          planned.isoformat(), (planned + timedelta(days=payment_days)).isoformat())).lastrowid
     activity(db, contract["opportunity_id"], "Brouillon de facture préparé",
              f"{CADENCES[cadence]} · {period_on}")
     return bill_id
@@ -152,6 +157,8 @@ def draft_editable(bill, revision):
 def simulation_open(bill):
     if bill["mode"] != "simulation" or not bill["simulated_on"]:
         raise HTTPException(409, "Ouvrez un scénario de règlement dans l’espace de simulation.")
+    if bill["source_key"] == WAVE_SAMPLE_KEY:
+        raise HTTPException(409, "Consignez ce règlement depuis le simulateur Wave.")
 
 
 def routes(store, render, require_csrf):
@@ -196,7 +203,8 @@ def routes(store, render, require_csrf):
             periods = selected_periods(db, current)
             bills = db.execute("SELECT id, period_on FROM billing_drafts WHERE subscription_id = ?", (subscription_id,)).fetchall()
         return render(request, "billing_periods.html", {
-            "current": current, "periods": periods, "by_period": {row["period_on"]: row["id"] for row in bills},
+            "current": current, "periods": sorted(set(periods) | {row["period_on"] for row in bills}, reverse=True),
+            "by_period": {row["period_on"]: row["id"] for row in bills},
             "cadences": CADENCES,
         })
 
@@ -252,6 +260,7 @@ def routes(store, render, require_csrf):
         return render(request, "billing_detail.html", {
             "bill": bill, "lines": json.loads(bill["lines"]), "receipts": receipts,
             "channels": CHANNELS, "states": STATES, "cadences": CADENCES, "today": today,
+            "wave_simulation": bill["source_key"] == WAVE_SAMPLE_KEY,
         })
 
     @router.post("/facturation/{bill_id}")

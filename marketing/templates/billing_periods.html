@@ -7,10 +7,13 @@
     <h1>Périodes de facturation</h1>
     <p class="page-intro">{{ current.organization }} · {{ current.product_name }} · {{ cadences[current.cadence] }}</p>
   </div>
-  <a class="button-link secondary" href="/facturation?product={{ current.product_id }}">Voir les brouillons</a>
+  <div class="inline-links">
+    <a class="button-link" href="/abonnements/{{ current.id }}/recurrence">Facturation récurrente</a>
+    <a class="button-link secondary" href="/facturation?product={{ current.product_id }}">Voir les brouillons</a>
+  </div>
 </div>
 <section class="panel">
-  <h2>Prise d’effet et renouvellements consignés</h2>
+  <h2>Périodes et brouillons</h2>
   <ul class="items">
     {% for period in periods %}
     <li class="product-row">

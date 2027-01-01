@@ -26,6 +26,8 @@ FEATURES = (
     ("Suivre la mise en service", "/mise-en-service", "Checklists, référents, dates cibles et blocages.", "onboarding configuration activation formation recette deploiement"),
     ("Ouvrir le coffre de justificatifs", "/justificatifs", "Pièces privées des contrats et abonnements.", "coffre fichier piece document preuve pdf signature"),
     ("Préparer une facture", "/facturation", "Brouillons issus des contrats et des abonnements.", "finance facture facturation echeance montant taxe tva"),
+    ("Tester Wave Checkout", "/paiements/wave-test", "Notifications fictives et rapprochement des règlements.", "wave mobile money paiement partiel simulation"),
+    ("Planifier la facturation récurrente", "/abonnements", "Brouillons des abonnements actifs.", "facturation recurrente prelevement echeance mensuel annuel"),
     ("Simuler un règlement", "/facturation?mode=simulation", "Rapprochement fictif, paiements partiels et solde.", "simulation paiement encaissement rapprochement baobab"),
     ("Vérifier le visa d’envoi", "/visa", "Clé d’accès du propriétaire et confirmation.", "visa approbation cle passkey autorisation verrou"),
     ("Vérifier les connexions", "/integrations", "Connexions Gmail, WhatsApp et activité des agents.", "canal messagerie google oauth whatsapp meta"),

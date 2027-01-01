@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Facturation récurrente · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/abonnements/{{ current.id }}/facturation">← Périodes de facturation</a>
+<div class="page-heading record-heading">
+  <div><h1>Facturation récurrente</h1>
+    <p class="page-intro">{{ current.organization }} · {{ current.product_name }} · {{ cadences[current.cadence] }}</p>
+  </div>
+  <a class="button-link secondary" href="/facturation?product={{ current.product_id }}">Voir les brouillons du produit</a>
+</div>
+{% if prepared is not none %}<p class="status-banner" role="status">{{ prepared }} brouillon{{ 's' if prepared > 1 }} préparé{{ 's' if prepared > 1 }}.</p>{% endif %}
+<div class="stack">
+  <section class="panel">
+    <h2>Planification des brouillons</h2>
+    <dl>
+      <dt>État de l’abonnement</dt><dd>{{ states[current.status] }}</dd>
+      <dt>Planification</dt><dd>{{ 'Activée' if settings.enabled else 'Désactivée' }}</dd>
+      <dt>Prochaine période</dt><dd>{{ settings.next_on or 'Aucune période planifiée' }}</dd>
+    </dl>
+    {% if current.status != 'active' %}
+    <p class="help">La préparation récurrente attend un abonnement actif.</p>
+    {% endif %}
+    {% if current.status == 'active' or settings.enabled %}
+    <form method="post" action="/abonnements/{{ current.id }}/recurrence">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ settings.revision }}">
+      <label for="payment-days">Délai de règlement (jours après la date de période)</label>
+      <input id="payment-days" name="payment_days" type="number" min="0" max="90" step="1" value="{{ settings.payment_days }}" required>
+      {% if current.status == 'active' %}
+      <label class="check-label"><input type="checkbox" name="enabled" value="true"{% if settings.enabled %} checked{% endif %}>
+        Préparer les brouillons à chaque échéance</label>
+      {% endif %}
+      <p class="help">La planification commence à la première période à venir. Chaque brouillon reste à relire dans Torodo.</p>
+      <button>Enregistrer la planification</button>
+    </form>
+    {% endif %}
+  </section>
+  {% if settings.enabled and current.status == 'active' and settings.next_on %}
+  <section class="panel">
+    <h2>Échéance du jour</h2>
+    <form method="post" action="/abonnements/{{ current.id }}/recurrence/preparer">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button class="secondary">Préparer le brouillon échu</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

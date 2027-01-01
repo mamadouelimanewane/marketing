@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Wave · Simulateur de rapprochement · Torodo{% endblock %}
+{% macro xof(amount) %}{{ '{:,}'.format(amount).replace(',', ' ') }} F CFA{% endmacro %}
+{% block content %}
+<a class="back" href="/facturation?mode=simulation">← Simulations de facturation</a>
+<div class="page-heading record-heading">
+  <div><h1>Wave · Simulation de rapprochement</h1>
+    <p class="page-intro">Cabinet 360 · Sessions et notifications fictives, sans connexion à un portefeuille.</p>
+  </div>
+  {% if bill %}<a class="button-link secondary" href="/facturation/{{ bill.id }}">Voir le dossier fictif</a>{% endif %}
+</div>
+{% if not bill %}
+<section class="panel">
+  <h2>Scénario Cabinet 360</h2>
+  <p>Testez les règlements partiels et le rapprochement des notifications sur un dossier fictif de 60 000 F CFA.</p>
+  <form method="post" action="{{ base }}">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <button>Ouvrir le scénario Wave fictif</button>
+  </form>
+</section>
+{% else %}
+<div class="stack">
+  <section class="panel">
+    <h2>Solde de la simulation</h2>
+    <dl>
+      <dt>Total fictif</dt><dd>{{ xof(bill.total) }}</dd>
+      <dt>Règlements rapprochés</dt><dd>{{ xof(bill.paid) }}</dd>
+      <dt>Reste dû</dt><dd><strong>{{ xof(bill.balance) }}</strong></dd>
+    </dl>
+    {% if bill.balance > 0 and not (sessions|selectattr('state', 'equalto', 'open')|list) %}
+    <form method="post" action="{{ base }}/sessions">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <label for="wave-amount">Montant de la session fictive en F CFA</label>
+      <input id="wave-amount" type="number" name="amount" min="1" max="{{ bill.balance }}" step="1" required>
+      <button>Créer une session de test</button>
+    </form>
+    {% endif %}
+  </section>
+  {% if sessions %}
+  <section class="panel">
+    <h2>Sessions de test</h2>
+    <ul class="items">
+      {% for session in sessions %}
+      <li>
+        <div class="product-row">
+          <div><strong>{{ xof(session.amount) }}</strong><span class="muted"> · {{ session.client_reference }}</span></div>
+          <span class="tag">{{ states[session.state] }}</span>
+        </div>
+        {% if session.state == 'open' %}
+        <form class="filters" method="post" action="{{ base }}/sessions/{{ session.id }}/notification">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <div>
+            <label for="wave-outcome-{{ session.id }}">Notification à simuler</label>
+            <select id="wave-outcome-{{ session.id }}" name="outcome">
+              {% for key, label in outcomes.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <button>Simuler la notification</button>
+        </form>
+        <form method="post" action="{{ base }}/sessions/{{ session.id }}/annuler">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <button class="secondary">Annuler la session fictive</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2>Journal du rapprochement</h2>
+    {% if events %}
+    <ul class="items">
+      {% for event in events %}
+      <li class="product-row">
+        <div>
+          <strong>{{ event.outcome }}</strong>
+          <div class="muted">{{ event.id }} · {{ event.received_at }} UTC{% if event.retries %} · {{ event.retries }} répétition{{ 's' if event.retries > 1 }} ignorée{{ 's' if event.retries > 1 }}{% endif %}</div>
+        </div>
+        <form method="post" action="{{ base }}/evenements/{{ event.id }}/rejouer">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <button class="secondary">Rejouer<span class="sr-only"> {{ event.id }}</span></button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Aucune notification rapprochée pour cette simulation.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
