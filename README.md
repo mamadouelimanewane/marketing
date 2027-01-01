@@ -96,6 +96,12 @@ Les hypothèses d’entretien sont conservées hors du score. Les relances sont 
 
 Depuis une opportunité, ouvrez **Préparer l’offre**. Saisissez les lignes de service ou d’abonnement, la validité et les conditions. Torodo calcule les montants HT en F CFA par périodicité et consigne l’enregistrement dans l’historique de l’opportunité. **Offres** liste les brouillons et les filtre par produit. Le formulaire prépare un document interne.
 
+## Du devis au suivi de l’abonnement
+
+Dans **Versions du devis**, figez le brouillon de l’offre à relire. Chaque version conserve ses lignes, conditions et montants HT. Une version permet de préparer un contrat. Renseignez ses clauses et dates, puis consignez une signature déjà obtenue avec la référence de la preuve et la clé du propriétaire.
+
+Le contrat signé ouvre un suivi d’abonnement par périodicité récurrente. Le suivi propose la mise en service, la suspension, la reprise, le renouvellement et la résiliation, avec historique. Les échéances mensuelles et annuelles gardent le jour anniversaire dans la limite des jours du mois. La page **Abonnements** permet de filtrer par produit et état. Les opérations de ce parcours sont internes.
+
 ## Préparer et valider un courriel
 
 1. Dans une opportunité, ouvrez **Brouillons et destinataires**. Le modèle de rédaction local combine le produit, la question du profil client, un fait sourcé concernant l’organisation et, si elle est sélectionnée, une capacité approuvée du produit. Sans capacité sélectionnée, le message propose un échange exploratoire.

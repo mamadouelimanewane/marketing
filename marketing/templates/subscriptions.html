@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Abonnements · Torodo{% endblock %}
+{% block content %}
+<div class="page-heading record-heading">
+  <div><h1>Abonnements</h1><p class="page-intro">Mises en service, renouvellements et fins de contrat.</p></div>
+  <a class="button-link secondary" href="/contrats?product={{ product }}">Ouvrir les contrats</a>
+</div>
+<form method="get" class="filters panel">
+  <div>
+    <label for="sub-product">Produit</label>
+    <select name="product" id="sub-product">
+      <option value="0">Tous les produits</option>
+      {% for entry in products %}<option value="{{ entry.id }}"{% if product == entry.id %} selected{% endif %}>{{ entry.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="sub-state">État</label>
+    <select name="state" id="sub-state">
+      <option value="">Tous les états</option>
+      {% for key, label in states.items() %}<option value="{{ key }}"{% if state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="secondary">Filtrer</button>
+</form>
+{% if subscriptions %}
+<div class="panel">
+  <div class="table-wrap record-table" role="region" aria-label="Tableau des abonnements" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Client et produit</th><th scope="col">Montant HT</th><th scope="col">État</th><th scope="col">Renouvellement</th></tr></thead>
+      <tbody>
+      {% for sub in subscriptions %}
+        <tr>
+          <td data-label="Client et produit"><a href="/abonnements/{{ sub.id }}">{{ sub.organization }}</a><br><span class="muted">{{ sub.product_name }}</span></td>
+          <td data-label="Montant HT">{{ '{:,}'.format(sub.period_amount).replace(',', ' ') }} F CFA · {{ cadences[sub.cadence] }}</td>
+          <td data-label="État">{{ states[sub.status] }}{% if sub.due %}<br><span class="tag pending">{{ sub.due }}</span>{% endif %}</td>
+          <td data-label="Renouvellement">{{ sub.next_renewal if sub.next_renewal and sub.status != 'cancelled' else '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page > 1 or more %}
+  <nav class="pagination inline-links" aria-label="Pages des abonnements">
+    {% if page > 1 %}<a href="?product={{ product }}&amp;state={{ state }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?product={{ product }}&amp;state={{ state }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% else %}
+<p class="empty-state">Aucun abonnement pour ce filtre. Les abonnements sont préparés après l’enregistrement d’un contrat signé avec une ligne récurrente.</p>
+{% endif %}
+{% endblock %}

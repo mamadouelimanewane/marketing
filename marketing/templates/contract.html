@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ contract.title }} · Torodo{% endblock %}
+{% block content %}
+{% if editable and contract.starts_on %}<script src="/static/owner-visa.js?v=1" defer></script>{% endif %}
+<a class="back" href="/contrats?product={{ contract.product_id }}">← Contrats du produit</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>{{ contract.title }}</h1>
+    <p class="page-intro">{{ contract.organization }} · {{ 'Signature consignée' if contract.signature_on else 'Brouillon' }}</p>
+  </div>
+  <a class="button-link secondary" href="/crm/{{ contract.opportunity_id }}/devis/{{ contract.quote_version_id }}">Devis v{{ version.number }}</a>
+</div>
+<div class="stack">
+  <section class="panel">
+    <h2>Montants du devis lié</h2>
+    <dl>
+      {% for key, name in cadences.items() if key in totals %}
+      <dt>{{ name }} HT</dt><dd>{{ '{:,}'.format(totals[key]).replace(',', ' ') }} F CFA</dd>
+      {% endfor %}
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>Conditions du contrat</h2>
+    {% if contract.starts_on %}
+    <dl><dt>Prise d’effet enregistrée</dt><dd>{{ contract.starts_on }}</dd>
+      <dt>Fin prévue</dt><dd>{{ contract.ends_on or 'Sans date renseignée' }}</dd></dl>
+    {% if contract.scope %}<p class="draft-body">{{ contract.scope }}</p>{% endif %}
+    {% endif %}
+    {% if editable %}
+    <details class="choice-disclosure"{% if not contract.starts_on %} open{% endif %}>
+    <summary>{{ 'Modifier le brouillon' if contract.starts_on else 'Renseigner les conditions' }}</summary>
+    <form method="post" action="/contrats/{{ contract.id }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ contract.revision }}">
+      <label for="contract-title">Intitulé</label><input id="contract-title" name="title" maxlength="160" value="{{ contract.title }}" required>
+      <label for="contract-scope">Périmètre et clauses convenues</label>
+      <textarea id="contract-scope" name="scope" rows="6" maxlength="5000">{{ contract.scope }}</textarea>
+      <div class="form-grid">
+        <div><label for="contract-start">Prise d’effet</label><input type="date" id="contract-start" name="starts_on" value="{{ contract.starts_on }}" required></div>
+        <div><label for="contract-end">Fin prévue (facultatif)</label><input type="date" id="contract-end" name="ends_on" value="{{ contract.ends_on }}"></div>
+      </div>
+      <button>Enregistrer le brouillon de contrat</button>
+    </form>
+    </details>
+    {% endif %}
+  </section>
+  {% if contract.signature_on %}
+  <section class="panel">
+    <h2>Justificatif de signature</h2>
+    <p>Signature du {{ contract.signature_on }}.</p>
+    <p class="draft-body">{{ contract.signature_ref }}</p>
+  </section>
+  <section class="panel">
+    <h2>Abonnements</h2>
+    {% if subscriptions %}
+    <ul class="items">
+      {% for sub in subscriptions %}
+      <li class="product-row">
+        <a class="item-title" href="/abonnements/{{ sub.id }}">{{ cadences[sub.cadence] }} · {{ '{:,}'.format(sub.period_amount).replace(',', ' ') }} F CFA HT</a>
+        <span class="tag">{{ states[sub.status] }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Le devis lié contient des prestations ponctuelles.</p>{% endif %}
+  </section>
+  {% elif editable and contract.starts_on %}
+  <section class="panel">
+    <h2>Consigner une signature déjà obtenue</h2>
+    <p class="help">Indiquez la référence du contrat signé. Le visa du propriétaire autorise l’enregistrement dans Torodo.</p>
+    <form method="post" action="/contrats/{{ contract.id }}/signature" data-visa="contract:record-signature"
+          data-opportunity="{{ contract.opportunity_id }}" data-draft="{{ contract.id }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="version_id" value="{{ contract.revision }}">
+      <label for="signed-on">Date de signature</label><input id="signed-on" type="date" name="signed_on" max="{{ today }}" required>
+      <label for="signature-proof">Référence ou emplacement du justificatif</label><textarea id="signature-proof" name="proof" maxlength="800" rows="3" required></textarea>
+      <label class="check-label"><input type="checkbox" name="attest" value="true" required> Je confirme que la version {{ contract.revision }} enregistrée dans Torodo correspond au contrat signé.</label>
+      <button>Confirmer avec mon visa</button>
+    </form>
+    <p data-visa-status role="status" class="muted"></p>
+  </section>
+  {% elif signed %}
+  <p><a href="/contrats/{{ signed.id }}">Ouvrir le contrat signé de cette opportunité</a></p>
+  {% endif %}
+</div>
+{% endblock %}

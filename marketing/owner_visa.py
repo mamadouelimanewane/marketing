@@ -26,7 +26,8 @@ SCHEMA = (
         purpose TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER
     )""",
 )
-PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open"}
+CONTRACT_SIGNATURE = "contract:record-signature"
+PURPOSES = {"email:approve", "email:export", "gmail:send", "whatsapp:approve", "whatsapp:open", CONTRACT_SIGNATURE}
 SETUP = "register"
 TTL = 120
 REQUIRED = UserVerificationRequirement.REQUIRED

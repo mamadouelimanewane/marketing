@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Abonnement · {{ current.organization }} · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/abonnements?product={{ current.product_id }}">← Abonnements du produit</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>Abonnement · {{ current.organization }}</h1>
+    <p class="page-intro">{{ current.product_name }} · {{ states[current.status] }}{% if due %} · {{ due }}{% endif %}</p>
+  </div>
+  <a class="button-link secondary" href="/contrats/{{ current.contract_id }}">Contrat associé</a>
+</div>
+<div class="stack">
+  <section class="panel">
+    <h2>Suivi de l’abonnement</h2>
+    <dl>
+      <dt>Montant prévu</dt><dd>{{ '{:,}'.format(current.period_amount).replace(',', ' ') }} F CFA HT · {{ cadences[current.cadence] }}</dd>
+      <dt>Prise d’effet</dt><dd>{{ current.starts_on }}</dd>
+      <dt>Prochain renouvellement</dt><dd>{{ current.next_renewal if current.next_renewal and current.status != 'cancelled' else '—' }}</dd>
+      {% if current.ends_on %}<dt>Fin du contrat</dt><dd>{{ current.ends_on }}</dd>{% endif %}
+    </dl>
+    {% if actions %}
+    <form method="post" action="/abonnements/{{ current.id }}">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ current.revision }}">
+      <label for="subscription-action">Action</label>
+      <select id="subscription-action" name="action" required>
+        <option value="" selected>Choisir une action</option>
+        {% for action in actions %}<option value="{{ action }}">{{ action_labels[action] }}</option>{% endfor %}
+      </select>
+      <label for="subscription-note">Motif ou référence</label>
+      <textarea id="subscription-note" name="note" maxlength="600" rows="3"></textarea>
+      <p class="help">Un motif est requis pour consigner un renouvellement, une suspension ou une résiliation.</p>
+      <button>Enregistrer dans le suivi</button>
+    </form>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Historique</h2>
+    {% if events %}
+    <ul class="items">
+      {% for event in events %}
+        <li>
+          <strong>{{ action_labels[event.action] }}</strong>
+          <span class="muted">{{ event.created_at[:10] }}{% if event.renewal_on %} · Échéance du {{ event.renewal_on }}{% endif %}</span>
+          {% if event.note %}<p>{{ event.note }}</p>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>L’abonnement provient du contrat signé. Les actions consignées apparaîtront ici.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -7,7 +7,10 @@
     <h1>Offre · {{ record.organization }}</h1>
     <p class="page-intro">{{ record.product_name }} · Brouillon interne en F CFA (XOF)</p>
   </div>
-  <a class="button-link secondary" href="/offres?product={{ record.product_id }}">Offres du produit</a>
+  <div class="inline-links">
+    <a class="button-link" href="/crm/{{ record.id }}/devis">Versions du devis</a>
+    <a class="button-link secondary" href="/offres?product={{ record.product_id }}">Offres du produit</a>
+  </div>
 </div>
 {% if saved %}<p class="approved" role="status">Brouillon enregistré.</p>{% endif %}
 {% if record.stage == 'lost' %}<p>Rouvrez l’opportunité pour modifier son offre.</p>{% endif %}

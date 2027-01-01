@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Devis · {{ record.organization }} · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ record.id }}/offre">← Offre chiffrée</a>
+<div class="page-heading record-heading">
+  <div><h1>Devis · {{ record.organization }}</h1><p class="page-intro">{{ record.product_name }}</p></div>
+  <a class="button-link secondary" href="/crm/{{ record.id }}/offre">Modifier le brouillon</a>
+</div>
+<div class="stack">
+  <section class="panel">
+    <h2>Version du brouillon actuel</h2>
+    {% if current_frozen %}
+      <p>Le brouillon actuel correspond à la version {{ history[0].number }}.</p>
+      <a href="/crm/{{ record.id }}/devis/{{ history[0].id }}">Ouvrir la version {{ history[0].number }}</a>
+    {% elif lines and record.stage != 'lost' %}
+      <p>Vérifiez le brouillon avant de figer ses montants, ses conditions et sa date de validité.</p>
+      <form method="post" action="/crm/{{ record.id }}/devis">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <input type="hidden" name="revision" value="{{ draft.revision }}">
+        <button>Figer cette version du devis</button>
+      </form>
+    {% elif not lines %}
+      <p>Préparez d’abord les lignes dans l’offre chiffrée.</p>
+    {% else %}
+      <p>Rouvrez l’opportunité pour figer le brouillon actuel.</p>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Versions figées</h2>
+    {% if history %}
+    <ul class="items">
+      {% for item in history %}
+      <li class="product-row">
+        <a class="item-title" href="/crm/{{ record.id }}/devis/{{ item.id }}">Version {{ item.number }}</a>
+        <span class="muted">Figée le {{ item.created_at[:10] }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Aucune version figée.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

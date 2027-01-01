@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Contrats · Torodo{% endblock %}
+{% block content %}
+<div class="page-heading record-heading">
+  <div><h1>Contrats</h1><p class="page-intro">Brouillons et signatures consignées à partir des devis.</p></div>
+  <a class="button-link secondary" href="/offres?product={{ product }}">Ouvrir les offres</a>
+</div>
+<form method="get" class="filters panel">
+  <div>
+    <label for="contracts-product">Produit</label>
+    <select name="product" id="contracts-product">
+      <option value="0">Tous les produits</option>
+      {% for entry in products %}<option value="{{ entry.id }}"{% if product == entry.id %} selected{% endif %}>{{ entry.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="secondary">Filtrer</button>
+</form>
+{% if contracts %}
+<div class="panel">
+  <div class="table-wrap record-table" role="region" aria-label="Tableau des contrats" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Contrat</th><th scope="col">Client</th><th scope="col">État</th><th scope="col">Période</th></tr></thead>
+      <tbody>
+      {% for contract in contracts %}
+        <tr>
+          <td data-label="Contrat"><a href="/contrats/{{ contract.id }}">{{ contract.title }}</a></td>
+          <td data-label="Client">{{ contract.organization }}<br><span class="muted">{{ contract.product_name }}</span></td>
+          <td data-label="État">{{ 'Signature consignée' if contract.signature_on else 'Brouillon' }}</td>
+          <td data-label="Période">{{ contract.starts_on or 'À définir' }}{% if contract.ends_on %} à {{ contract.ends_on }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page > 1 or more %}
+  <nav class="pagination inline-links" aria-label="Pages des contrats">
+    {% if page > 1 %}<a href="?product={{ product }}&amp;page={{ page - 1 }}">Page précédente</a>{% endif %}
+    {% if more %}<a href="?product={{ product }}&amp;page={{ page + 1 }}">Page suivante</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% else %}
+<p class="empty-state">Préparez le premier contrat depuis une version de devis.</p>
+{% endif %}
+{% endblock %}

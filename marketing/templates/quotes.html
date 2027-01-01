@@ -23,7 +23,8 @@
       <tbody>
       {% for quote in quotes %}
         <tr>
-          <td data-label="Organisation"><a href="/crm/{{ quote.opportunity_id }}/offre">{{ quote.organization }}</a></td>
+          <td data-label="Organisation"><a href="/crm/{{ quote.opportunity_id }}/offre">{{ quote.organization }}</a>
+            <br><a class="muted" href="/crm/{{ quote.opportunity_id }}/devis">Versions du devis</a></td>
           <td data-label="Produit">{{ quote.product_name }}</td>
           <td data-label="Montants HT">
             {% for key, name in cadences.items() if quote[key] is not none %}

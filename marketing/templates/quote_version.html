@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Devis v{{ version.number }} · {{ version.organization }} · Torodo{% endblock %}
+{% block content %}
+<a class="back" href="/crm/{{ record.id }}/devis">← Versions du devis</a>
+<div class="page-heading record-heading">
+  <div>
+    <h1>Devis v{{ version.number }} · {{ version.organization }}</h1>
+    <p class="page-intro">{{ version.product_name }} · Version figée le {{ version.created_at[:10] }}</p>
+  </div>
+  {% if contract %}
+    <a class="button-link" href="/contrats/{{ contract.id }}">Ouvrir le contrat</a>
+  {% elif signed %}
+    <a class="button-link secondary" href="/contrats/{{ signed.id }}">Voir le contrat signé</a>
+  {% elif record.stage != 'lost' %}
+    <form method="post" action="/crm/{{ record.id }}/devis/{{ version.id }}/contrat">
+      <input type="hidden" name="token" value="{{ csrf }}">
+      <button>Préparer un contrat à partir de ce devis</button>
+    </form>
+  {% endif %}
+</div>
+<section class="panel">
+  <h2>Lignes du devis</h2>
+  <div class="table-wrap record-table" role="region" aria-label="Montants du devis" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Libellé</th><th scope="col">Périodicité</th><th scope="col">Quantité</th><th scope="col">Prix unitaire HT</th></tr></thead>
+      <tbody>
+      {% for line in lines %}
+        <tr>
+          <td data-label="Libellé">{{ line.label }}</td><td data-label="Périodicité">{{ cadences[line.cadence] }}</td>
+          <td data-label="Quantité">{{ line.quantity }}</td>
+          <td data-label="Prix unitaire HT">{{ '{:,}'.format(line.unit_price).replace(',', ' ') }} F CFA</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <dl>
+    {% for key, name in cadences.items() if key in totals %}
+    <dt>{{ name }} HT</dt><dd>{{ '{:,}'.format(totals[key]).replace(',', ' ') }} F CFA</dd>
+    {% endfor %}
+    <dt>Validité</dt><dd>{{ version.valid_until or 'Sans date renseignée' }}</dd>
+  </dl>
+  {% if version.terms %}<h3>Conditions</h3><p class="draft-body">{{ version.terms }}</p>{% endif %}
+</section>
+{% endblock %}
