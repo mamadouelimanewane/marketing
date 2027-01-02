@@ -38,18 +38,19 @@ def directory_rows(db, product_name):
         WHERE r.document_id = (SELECT id FROM source_files WHERE name = ? ORDER BY id DESC LIMIT 1)
         ORDER BY r.line
     """, (filename,)).fetchall()
-    records = []
+    records_by_company = {}
     for row in rows:
         fields = json.loads(row["fields"])
         source = fields.get("source_contact", "").partition(" | ")[0]
         source_label, host = OFFICIAL_SOURCE.get(row["country"], ("", ""))
         verified = bool(host and row["url"].startswith(f"https://{host}/") and source.startswith(source_label))
-        records.append({
+        records_by_company.setdefault(row["id"], []).append({
             **dict(row), "country_name": COUNTRIES[row["country"]], "source": source_label if verified else source,
             "verified": verified, "eligible": verified and "expertise comptable" in normalize(row["sector"]),
             "with_contact": bool(fields.get("email") and (fields.get("fixe") or fields.get("mobile"))),
         })
-    return records
+    return [max(records, key=lambda row: (row["eligible"], row["verified"], row["with_contact"]))
+            for records in records_by_company.values()]
 
 
 def selection(db, product):
@@ -61,7 +62,7 @@ def selection(db, product):
 def recommend(rows):
     eligible = [row for row in rows if row["country"] == "SN" and row["eligible"]]
     eligible.sort(key=lambda row: (not row["prospect_id"], not row["with_contact"], normalize(row["name"]), row["id"]))
-    return [row["id"] for row in eligible[:WAVE_SIZE]]
+    return unique_selection(eligible, (row["id"] for row in eligible))[:WAVE_SIZE]
 
 
 def preview_records(rows, company_ids):
